@@ -144,7 +144,7 @@ typedef struct Arena {
 * Cache-line alignment
 * Custom alignment
 
-### Key features
+# Key features
 
 _**PERFORMANCE**_
 
