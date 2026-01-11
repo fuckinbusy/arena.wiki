@@ -9,7 +9,7 @@ curl -O https://raw.githubusercontent.com/yourusername/arena/master/arena.h
 echo '#define ARENA_IMPLEMENTATION
 #include "arena.h"
 int main(){Arena a=arena_create(1024);return 0;}' > test.c
-gcc -std=c99 test.c && echo "✅ Installed successfully"
+gcc -std=c99 test.c && echo "Installed successfully"
 ```
 **Installation Methods**
 
