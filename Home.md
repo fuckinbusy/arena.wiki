@@ -1,6 +1,6 @@
  Welcome to the arena wiki! Here you will find information about this library.
 
-_ **What is Arena Allocator?**_
+__ **What is Arena Allocator?**__
 
 Arena Allocator is a high-performance, single-header C library for memory management that provides fast, predictable, and cache-friendly memory allocation. Unlike traditional malloc()/free(), it allocates memory in large contiguous blocks and frees everything at once, making it perfect for:
 
