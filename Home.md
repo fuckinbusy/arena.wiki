@@ -1,4 +1,5 @@
- Welcome to the arena wiki! Here you will find information about this library.
+ **Welcome to the arena wiki! Here you will find information about this library.**
+
 
 _**What is Area Allocator?**_
 
