@@ -11,7 +11,7 @@ Arena Allocator is a high-performance, single-header C library for memory manage
 • Scientific computing
 • Embedded systems
 
-** The Problem It Solves**
+**The Problem It Solves**
 
 Traditional Allocation Pain Points:
 ```C
