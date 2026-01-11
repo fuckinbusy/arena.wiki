@@ -1,4 +1,3 @@
-# **let's start**
 # _**Installation**_
 
 **Quick Start**
