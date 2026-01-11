@@ -101,7 +101,3 @@ _**License & Credits**_
 License: MIT - Free for personal and commercial use
 
 Original Author: Alexey Kutepov reximkut@gmail.com
-
-Maintainers: [List of current maintainers]
-
-Special Thanks: All contributors and users who helped shape this project! 
