@@ -1,2 +1,0 @@
-,,,,,fnjfncfnc
-dfjcbnejnckfbvjkndc
