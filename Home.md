@@ -102,7 +102,7 @@ License: MIT - Free for personal and commercial use
 
 Original Author: Alexey Kutepov reximkut@gmail.com
 
-## Core Philosophy and Components
+# Core Philosophy and Components
 
  _**Core Philosophy**_
 
