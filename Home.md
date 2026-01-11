@@ -62,7 +62,7 @@ Traditional: 64 bytes overhead per allocation
 Arena:       0 bytes overhead per allocation
             (only one header for entire arena)
 ```
-_**When to Use Arena Allocator**_
+_**When to Use Arena Allocator?**_
 
  Perfect For:
 * Temporary objects (frame data, requests)
