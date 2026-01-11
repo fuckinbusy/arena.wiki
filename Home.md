@@ -1,4 +1,4 @@
-Welcome to the arena wiki! Here you will find information about this library.
+## # Welcome to the arena wiki! Here you will find information about this library.
 
  What is Arena Allocator?
 
@@ -14,16 +14,17 @@ Arena Allocator is a high-performance, single-header C library for memory manage
  The Problem It Solves
 
 Traditional Allocation Pain Points:
-
+```C
 // Traditional approach - SLOW and FRAGMENTED
 for (int i = 0; i < 10000; i++) {
     GameObject* obj = malloc(sizeof(GameObject));  // ❌ Slow
     // ... use object ...
     free(obj);  // ❌ Fragmentation
 }
+```
 
 Arena Solution:
-
+```C
 // Arena approach - FAST and CONTIGUOUS
 Arena arena = arena_create(ARENA_CAPACITY_16MB);
 
@@ -35,6 +36,6 @@ for (int i = 0; i < 10000; i++) {
 
 arena_reset(&arena);  // ✅ Free ALL at once (instant)
 arena_destroy(&arena);
-
+```
 
 
