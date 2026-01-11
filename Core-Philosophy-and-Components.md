@@ -15,7 +15,7 @@ Traditional Heap:                    Arena Memory:
 └─────────────────┘                 └─────────────────────────────────┘
 ```
 
-_** Core Components**_
+_**Core Components**_
 1. Arena Structure
 ```C
 typedef struct Arena {
