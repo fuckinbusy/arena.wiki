@@ -220,3 +220,23 @@ _**FEATURE SUMMARY**_
 | Gradual Adoption  | Mix with malloc/free             |
 | Performance Tools | Custom fast memory operations    |
 | Real-time Ready   | Predictable timing, no GC pauses |
+
+# Get Started Now!
+
+1-Minute Setup:
+```C
+# Download
+curl -O https://raw.githubusercontent.com/yourusername/arena/master/arena.h
+
+# Test
+echo '
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+#include <stdio.h>
+
+int main() {
+    Arena a = arena_create(1024);
+    printf("Arena ready at %p!\n", a.base);
+    return 0;
+}' > test.c && gcc test.c -o test && ./test
+```
