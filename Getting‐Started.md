@@ -201,6 +201,7 @@ printf("%s\n", message);  // "Hello, Arena!"
 
 **Memory Management**
 Reset (Bulk Free)
+
 ```C
 // Free ALL allocations at once
 arena_reset(&arena);
@@ -209,11 +210,13 @@ arena_reset(&arena);
 int* new_data = arena_alloc_array(&arena, 100, int);  // Works fine
 ```
 Destroy (Complete Cleanup)
+```C
 // Free arena and all its memory
 arena_destroy(&arena);
 
 // arena is now empty, cannot be used
 // Must recreate if needed again
+``` 
 
 **Common Patterns**
 Temporary Scratch Space
@@ -286,6 +289,7 @@ if (!ptr) {
 }
 ```
 **Complete Example Program**
+```C
 #define ARENA_IMPLEMENTATION
 #include "arena.h"
 #include <stdio.h>
@@ -335,6 +339,7 @@ int main() {
     
     return 0;
 }
+```
 
 **Quick Reference**
 | Operation       | Code                                                    |
