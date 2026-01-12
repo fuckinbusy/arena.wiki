@@ -72,32 +72,6 @@ Compiler flags:
 * ```C -std=c99``` or ```C -std=c11``` (required)
 * ```C -I/path/to/arena``` (if not in same directory)
 
-**Verify Installation**
-```C
-// test_install.c
-#define ARENA_IMPLEMENTATION
-#include "arena.h"
-#include <stdio.h>
-
-int main() {
-    Arena a = arena_create(1024);
-    if (a.base) {
-        printf("✅ Arena installed correctly!\n");
-        arena_destroy(&a);
-        return 0;
-    }
-    printf("❌ Installation failed\n");
-    return 1;
-}
-```
-**Common Issues & Fixes**
-
-| Problem | КSolution | 
-|:---------:|:---------:|
-| "multiple definition" error      | ```C ARENA_IMPLEMENTATION``` in only ONE file|
-| "file not found"                 | Use ```C -I/path/to/dir``` flag              |
-| C89/C90 compiler error           | Use C99 or newer (```C-std=c99```)           |
-| Works on one OS, fails on another|   Platform detection issue - check includes  |
 
 **Requirements**
 
