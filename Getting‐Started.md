@@ -174,12 +174,14 @@ float* zeroed_floats = arena_alloc_array_zero(&arena, 20, float);
 // All 20 floats are 0.0f
 ```
 **String Operations**
+```C
 // Duplicate a string into arena
 char* message = arena_strdup(&arena, "Hello, Arena!");
 printf("%s\n", message);  // "Hello, Arena!"
 
 // Strings are automatically null-terminated
 // No need to free - managed by arena
+```
 
 **Memory Management**
 Reset (Bulk Free)
