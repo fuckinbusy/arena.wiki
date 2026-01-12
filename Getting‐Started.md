@@ -1,4 +1,4 @@
-# _**Getting‐Started**_
+_**Getting‐Started**_
 
 **What You'll Learn:**
 * How to install the arena allocator in 30 seconds
