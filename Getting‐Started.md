@@ -323,11 +323,11 @@ int main() {
 **Quick Reference**
 | Operation       | Code                                                    |
 |:----------------|:--------------------------------------------------------|
-| Create          | ```C Arena a = arena_create(size);```                   |
-| Allocate struct | ```C Type* p = arena_alloc_struct(&a, Type);```         |
-| Allocate array  | ```C Type* arr = arena_alloc_array(&a, count, Type);``` |
-| Zero init       | ```C Type* z = arena_alloc_struct_zero(&a, Type);```    |
-| String copy     | ```C char* s = arena_strdup(&a, "text");```             |
+| Create          | ``` Arena a = arena_create(size);```                   |
+| Allocate struct | ``` Type* p = arena_alloc_struct(&a, Type);```         |
+| Allocate array  | ``` Type* arr = arena_alloc_array(&a, count, Type);``` |
+| Zero init       | ``` Type* z = arena_alloc_struct_zero(&a, Type);```    |
+| String copy     | ``` char* s = arena_strdup(&a, "text");```             |
 | Reset all       | arena_reset(&a);                                        |
 | Destroy         | arena_destroy(&a);                                      |
 
