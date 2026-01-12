@@ -352,6 +352,9 @@ int main() {
 | Reset all       | arena_reset(&a);                                        |
 | Destroy         | arena_destroy(&a);                                      |
 
+# Simple examples
+
+# Common patterns
 
 
 
