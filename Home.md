@@ -81,9 +81,9 @@ _**Platform Support**_
 
 |      Platform    |     Status     |   Allocation Method  |
 |:----------------:|:--------------:|:--------------------:|
-| Windows (x86/x64)| Fully Supported| ```C VirtualAlloc ```|
-| Linux/Unix       | Fully Supported|    ```C mmap ```     |
-| macOS            | Fully Supported|    ```C mmap  ```    |
+| Windows (x86/x64)| Fully Supported| ``` VirtualAlloc ```|
+| Linux/Unix       | Fully Supported|    ``` mmap ```     |
+| macOS            | Fully Supported|    ``` mmap  ```    |
 
 _**Why This Arena?**_
 
@@ -91,16 +91,10 @@ _**Why This Arena?**_
 | Feature          | This Arena    | Other Arena| ```C malloc``` |
 |:----------------:|:-------------:|:----------:|:--------------:|
 | Single Header    | Yes           | Usually not|  N/A           |
-| Growth Strategies| 4 Types       | 1-2 types  |   N/A          |
+| Growth Strategies| 3 Types       | 1-2 types  |   N/A          |
 | SIMD Alignment   | Full Support  | Rare       | No             |
 | Debug Features   | Extensive     | Basic      | Basic          |
 | Performance      | Optimized     | Good       | Slow          
-
-_**License & Credits**_
-
-License: MIT - Free for personal and commercial use
-
-Original Author: Alexey Kutepov reximkut@gmail.com
 
 # Core Philosophy and Components
 
@@ -240,3 +234,9 @@ int main() {
     return 0;
 }' > test.c && gcc test.c -o test && ./test
 ```
+
+_**License & Credits**_
+
+License: MIT - Free for personal and commercial use
+
+Original Author: Alexey Kutepov reximkut@gmail.com
