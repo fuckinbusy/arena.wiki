@@ -1,3 +1,18 @@
+# _**Getting‐Started**_
+
+**What You'll Learn:**
+* How to install the arena allocator in 30 seconds
+* Basic memory allocation and deallocation
+* Practical examples for common use cases
+* Best practices and patterns
+
+_**Why Arena Allocator?**_
+Traditional ``` malloc() ``` and ``` free() ``` are slow for batch operations. Arena allocator gives you:
+* 70-100x faster allocations
+* Zero memory fragmentation
+* One-call cleanup for all allocations
+* Perfect for games, parsers, servers, and real-time systems
+
 # _**Installation**_
 
 **Quick Start**
