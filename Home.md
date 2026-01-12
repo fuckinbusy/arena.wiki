@@ -235,7 +235,7 @@ int main() {
 }' > test.c && gcc test.c -o test && ./test
 ```
 
-_**License & Credits**_
+# _**License & Credits**_
 
 License: MIT - Free for personal and commercial use
 
