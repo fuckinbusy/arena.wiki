@@ -7,6 +7,7 @@
 * Best practices and patterns
 
 _**Why Arena Allocator?**_
+
 Traditional ``` malloc() ``` and ``` free() ``` are slow for batch operations. Arena allocator gives you:
 * 70-100x faster allocations
 * Zero memory fragmentation
