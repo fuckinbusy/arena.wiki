@@ -85,8 +85,8 @@ gcc -std=c99 -Iinclude src/main.c -o program
 ```
 Compiler flags:
 
-* ```C -std=c99``` or ```C -std=c11``` (required)
-* ```C -I/path/to/arena``` (if not in same directory)
+* ``` -std=c99``` or ``` -std=c11``` (required)
+* ``` -I/path/to/arena``` (if not in same directory)
 
 
 **Requirements**
