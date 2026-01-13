@@ -1004,7 +1004,6 @@ if (!ptr) {
 ```
 
 
-
 # Type definitions
 
 _**Core Types**_
@@ -1024,12 +1023,13 @@ A 64-bit unsigned integer type used to represent memory sizes, capacities, and o
 **Format Specifier:** `ARENA_SIZE_FMT` expands to `"%llu"` for use with `printf()` family functions.
 
 **Platform Considerations:**
-- On 64-bit systems: Full 64-bit range (0 to 18.4 exabytes)
-- On 32-bit systems: Limited by available address space (0 to 4GB)
+* On 64-bit systems: Full 64-bit range (0 to 18.4 exabytes)
+* On 32-bit systems: Limited by available address space (0 to 4GB)
 
 ---
 
-#### `arena_ptr_t`
+`arena_ptr_t`
+
 Type for safe pointer arithmetic and alignment calculations.
 
 ```c
@@ -1040,6 +1040,7 @@ typedef uintptr_t arena_ptr_t;
 An unsigned integer type that can hold any pointer value. Used internally for pointer arithmetic to avoid undefined behavior and ensure correct alignment calculations.
 
 **Purpose:**
+
 - Safe casting between pointers and integers
 - Alignment calculations
 - Offset computations
