@@ -1,5 +1,6 @@
 # _**Complete function list**_
 
+---
 _**Arena Creation and Destruction**_
 
 
