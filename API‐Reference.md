@@ -151,7 +151,7 @@ int *numbers = (int*)arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
 
 
 
-``` _**arena_alloc()**_ ```
+**```arena_alloc()```**
 
 ```C
 static inline ArenaMemory arena_alloc(
