@@ -1411,7 +1411,7 @@ Choosing the right growth strategy is critical for arena performance and memory 
 
 ---
 
-**_# Alignment options_**
+# _**Alignment options**_
 
 **Overview**
 
@@ -2090,4 +2090,1805 @@ int main() {
     return 0;
 }
 ```
+
+---
+
+# _**Platform-specific settings**_
+
+ **Overview**
+
+Arena is designed to work efficiently across multiple platforms while taking advantage of platform-specific optimizations. The library automatically detects your platform and selects the appropriate memory allocation strategies, page sizes, and alignment behaviors.
+
+---
+
+_**Platform Detection**_
+
+**Supported Platforms**
+
+```c
+#define _ARENA_PLATFORM_LIBC  0x0  // Standard C library fallback
+#define _ARENA_PLATFORM_WIN32 0x2  // 32-bit Windows
+#define _ARENA_PLATFORM_WIN64 0x4  // 64-bit Windows
+#define _ARENA_PLATFORM_UNIX  0x8  // Unix/Linux systems
+```
+
+**Automatic Detection Logic**
+
+```c
+#ifndef ARENA_PLATFORM
+    #if defined(_WIN32)
+        #define ARENA_PLATFORM _ARENA_PLATFORM_WIN32
+    #elif defined(_WIN64)
+        #define ARENA_PLATFORM _ARENA_PLATFORM_WIN64
+    #elif defined(__unix__) || defined(__linux__)
+        #define ARENA_PLATFORM _ARENA_PLATFORM_UNIX
+    #else
+        #define ARENA_PLATFORM _ARENA_PLATFORM_LIBC
+    #endif
+#endif
+```
+
+**Manual Platform Override**
+
+You can force a specific platform by defining `ARENA_PLATFORM` before including the header:
+
+```c
+// Force Unix platform (for cross-compiling or testing)
+#define ARENA_PLATFORM _ARENA_PLATFORM_UNIX
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+// Force Windows 64-bit
+#define ARENA_PLATFORM _ARENA_PLATFORM_WIN64
+#define ARENA_IMPLEMENTATION  
+#include "arena.h"
+
+// Force libc fallback (for unknown platforms)
+#define ARENA_PLATFORM _ARENA_PLATFORM_LIBC
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+```
+
+**Platform Identification at Runtime**
+
+```c
+// Get current platform as string
+const char *platform = arena_platform_str();
+printf("Running on: %s\n", platform);
+// Outputs: "WIN32", "WIN64", "UNIX", or "LIBC"
+```
+
+---
+
+ _**Windows Platform (WIN32/WIN64)**_
+
+**Windows-Specific Configuration**
+
+```c
+#if (ARENA_PLATFORM == _ARENA_PLATFORM_WIN32) || \
+    (ARENA_PLATFORM == _ARENA_PLATFORM_WIN64)
+    // Minimize Windows.h inclusion
+    #define WIN32_LEAN_AND_MEAN
+    #define NOGDI
+    #define NOMINMAX
+    #define NOUSER
+    #define NOSERVICE
+    #define NOMCX
+    #define NOSOUND
+    #define NOCOMM
+    #define NORPC
+    #include <windows.h>
+#endif
+```
+
+
+_**Windows Memory Allocation**_
+
+**Virtual Memory Allocation:**
+```c
+// For large allocations (> ARENA_PAGE_ALIGN_THRESHOLD = 8KB)
+static inline void *_arena_alloc_chunk(size_t chunk_capacity, uint32_t alloc_type) {
+    if (alloc_type == ARENA_ALLOC_TYPE_BIG) {
+        // Uses VirtualAlloc for large allocations
+        chunk = VirtualAlloc(NULL, chunk_real_size, 
+                            MEM_COMMIT | MEM_RESERVE, 
+                            PAGE_READWRITE);
+    } else {
+        // Uses malloc for small allocations
+        chunk = malloc(chunk_real_size);
+    }
+}
+```
+
+**System Page Size Detection:**
+```c
+static inline size_t _arena_get_platform_page_size() {
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    return si.dwPageSize;  // Typically 4096 bytes (4KB)
+}
+```
+
+**Memory Deallocation:**
+```c
+static inline void arena_destroy(Arena *arena) {
+    if (arena->alloc_type == ARENA_ALLOC_TYPE_BIG) {
+        VirtualFree(chunk, 0, MEM_RELEASE);
+    } else {
+        free(chunk);
+    }
+}
+```
+
+_**Windows-Specific Features**_
+
+1. **Large Page Support (Optional):**
+   ```c
+   // Arena doesn't use large pages by default, but you could modify it:
+   #if defined(_WIN32) || defined(_WIN64)
+   HANDLE hToken;
+   if (OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES, &hToken)) {
+       // Enable SeLockMemoryPrivilege for large pages
+       // Then use MEM_LARGE_PAGES with VirtualAlloc
+   }
+   #endif
+   ```
+
+2. **Memory Protection (Advanced):**
+   ```c
+   // You could add memory protection with VirtualProtect
+   DWORD oldProtect;
+   VirtualProtect(ptr, size, PAGE_READONLY, &oldProtect);
+   // ... sensitive operations ...
+   VirtualProtect(ptr, size, PAGE_READWRITE, &oldProtect);
+   ```
+
+_**Windows Performance Considerations**_
+
+1. **Allocation Granularity:** Windows has 64KB allocation granularity for `VirtualAlloc`
+2. **Page Size:** Typically 4KB, but can be 2MB with large pages
+3. **Memory Limits:** 
+   - WIN32: 2GB user space (3GB with /LARGEADDRESSAWARE)
+   - WIN64: 8TB user space (theoretical)
+
+**Windows Configuration Example:**
+```c
+// Optimized for Windows Server
+ArenaConfig windows_config = {
+    .capacity = ARENA_CAPACITY_4MB,
+    .max_capacity = ARENA_CAPACITY_2GB,  // Respect Windows limits
+    .growth_contract = ARENA_GROWTH_CONTRACT_REALLOC,
+    .growth_factor = ARENA_GROWTH_FACTOR_REALLOC_2X,
+    .flags = ARENA_FLAG_ENFORCE_ALIGNMENT  // Important for Windows
+};
+
+// Check if we're on Windows
+#ifdef _WIN32
+    printf("Windows page size: %zu\n", _arena_get_platform_page_size());
+#endif
+```
+---
+
+_**Unix/Linux Platform (UNIX)**_
+
+**Unix-Specific Configuration**
+
+```c
+#elif ARENA_PLATFORM == _ARENA_PLATFORM_UNIX
+    #include <unistd.h>
+    #include <sys/mman.h>
+#endif
+```
+
+
+_**Unix Memory Allocation**_
+
+**Memory Mapping:**
+```c
+// For large allocations (> ARENA_PAGE_ALIGN_THRESHOLD = 8KB)
+static inline void *_arena_alloc_chunk(size_t chunk_capacity, uint32_t alloc_type) {
+    if (alloc_type == ARENA_ALLOC_TYPE_BIG) {
+        // Uses mmap for large allocations
+        chunk = mmap(NULL, chunk_real_size,
+                    PROT_READ | PROT_WRITE,
+                    MAP_PRIVATE | MAP_ANONYMOUS,
+                    -1, 0);
+        if (chunk == MAP_FAILED) {
+            chunk = NULL;
+        }
+    } else {
+        // Uses malloc for small allocations
+        chunk = malloc(chunk_real_size);
+    }
+}
+```
+
+**System Page Size Detection:**
+```c
+static inline size_t _arena_get_platform_page_size() {
+    long ps = sysconf(_SC_PAGESIZE);
+    return ps > 0 ? (size_t)ps : ARENA_PAGE_DEFAULT_SIZE;
+    // Common values: 4096 (4KB), 16384 (16KB), 65536 (64KB)
+}
+```
+
+**Memory Deallocation:**
+```c
+static inline void arena_destroy(Arena *arena) {
+    if (arena->alloc_type == ARENA_ALLOC_TYPE_BIG) {
+        munmap(chunk, _arena_calc_chunk_real_size(chunk->capacity));
+    } else {
+        free(chunk);
+    }
+}
+```
+
+**_ Unix-Specific Features_**
+
+1. **Huge Pages Support:**
+   ```c
+   // Linux transparent huge pages (auto)
+   // Or explicit huge pages:
+   #ifdef __linux__
+   void *ptr = mmap(NULL, size, PROT_READ | PROT_WRITE,
+                   MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB,
+                   -1, 0);
+   #endif
+   ```
+
+2. **Memory Advise:**
+   ```c
+   #ifdef __linux__
+   // Tell kernel about memory usage patterns
+   madvise(ptr, size, MADV_SEQUENTIAL);   // Sequential access
+   madvise(ptr, size, MADV_RANDOM);       // Random access
+   madvise(ptr, size, MADV_WILLNEED);     // Will need soon
+   madvise(ptr, size, MADV_DONTNEED);     // Won't need soon
+   #endif
+   ```
+
+3. **Memory Protection:**
+   ```c
+   #include <sys/mman.h>
+   mprotect(ptr, size, PROT_READ);        // Read-only
+   mprotect(ptr, size, PROT_READ | PROT_WRITE);  // Read-write
+   mprotect(ptr, size, PROT_NONE);        // No access (guard pages)
+   ```
+
+_**Unix Variants**_
+
+**Linux-Specific:**
+```c
+#ifdef __linux__
+    // Linux-specific optimizations
+    #include <sys/sysinfo.h>
+    int get_nprocs_conf(void);  // Number of processors
+    long get_phys_pages(void);  // Total physical pages
+#endif
+```
+
+**BSD/macOS-Specific:**
+```c
+#ifdef __APPLE__
+    // macOS specific
+    #include <mach/mach.h>
+    #include <mach/vm_statistics.h>
+#endif
+
+#ifdef __FreeBSD__
+    // FreeBSD specific
+    #include <sys/sysctl.h>
+#endif
+```
+
+_**Unix Performance Considerations**_
+
+1. **Page Size Variations:**
+   - x86/x86-64: 4KB
+   - ARM: 4KB or 16KB
+   - PowerPC: 64KB
+   - SPARC: 8KB
+
+2. **Overcommit Behavior:**
+   - Linux: Default allows overcommit
+   - Can be changed via `/proc/sys/vm/overcommit_memory`
+
+3. **Transparent Huge Pages:**
+   - Automatically uses 2MB pages for large allocations
+   - Can improve performance for large arenas
+
+**Unix Configuration Example:**
+```c
+// Optimized for Linux servers
+ArenaConfig linux_config = {
+    .capacity = ARENA_CAPACITY_2MB,
+    .max_capacity = ARENA_CAPACITY_64GB,  // Large address space
+    .growth_contract = ARENA_GROWTH_CONTRACT_CHUNKY,
+    .growth_factor = ARENA_GROWTH_FACTOR_CHUNKY_2MB,  // Match huge pages
+    .flags = ARENA_FLAG_DEBUG
+};
+
+// Check system page size
+#ifdef __unix__
+    size_t page_size = _arena_get_platform_page_size();
+    printf("System page size: %zu bytes\n", page_size);
+    
+    // Adjust configuration based on page size
+    if (page_size > 4096) {
+        linux_config.growth_factor = ARENA_GROWTH_FACTOR_CHUNKY_64KB;
+    }
+#endif
+```
+---
+
+_**LIBC Fallback Platform**_
+
+**When LIBC is Used**
+
+The LIBC platform is used as a fallback when:
+1. Platform detection fails
+2. You explicitly force `_ARENA_PLATFORM_LIBC`
+3. On unknown or unsupported platforms
+
+**LIBC Memory Allocation**
+
+```c
+#else  // LIBC platform
+    // Uses standard C library functions only
+    static inline void *_arena_alloc_chunk(size_t chunk_capacity, uint32_t alloc_type) {
+        // Always use malloc, regardless of size
+        chunk = malloc(chunk_real_size);
+    }
+    
+    static inline size_t _arena_get_platform_page_size() {
+        return ARENA_PAGE_DEFAULT_SIZE;  // 4096 bytes
+    }
+#endif
+```
+
+**LIBC Platform Characteristics**
+
+**Advantages:**
+
+- Maximum portability
+- No platform dependencies
+- Works everywhere with a C compiler
+
+**Disadvantages:**
+
+- No platform-specific optimizations
+- May not use most efficient allocation method
+- Limited to standard C features
+
+**LIBC Configuration Example:**
+```c
+// Portable configuration for unknown platforms
+ArenaConfig portable_config = {
+    .capacity = ARENA_CAPACITY_64KB,
+    .max_capacity = ARENA_CAPACITY_256MB,  // Conservative limit
+    .growth_contract = ARENA_GROWTH_CONTRACT_REALLOC,
+    .growth_factor = ARENA_GROWTH_FACTOR_REALLOC_2X,
+    .flags = ARENA_FLAG_FILLZEROES  // Extra safety for unknown platforms
+};
+
+// Force LIBC for maximum portability
+#define ARENA_PLATFORM _ARENA_PLATFORM_LIBC
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+```
+---
+
+_**Platform-Specific Performance Tuning**_
+
+**1. Page Size Aware Configuration**
+
+```c
+// Configure based on detected page size
+ArenaConfig create_page_aware_config() {
+    size_t page_size = _arena_get_platform_page_size();
+    
+    ArenaConfig config = {0};
+    
+    if (page_size <= 4096) {
+        // Small page systems (x86, ARM)
+        config.capacity = ARENA_CAPACITY_4KB;
+        config.growth_factor = ARENA_GROWTH_FACTOR_CHUNKY_4KB;
+    } else if (page_size <= 16384) {
+        // Medium page systems (some ARM)
+        config.capacity = ARENA_CAPACITY_16KB;
+        config.growth_factor = ARENA_GROWTH_FACTOR_CHUNKY_16KB;
+    } else {
+        // Large page systems (PowerPC, SPARC)
+        config.capacity = page_size;
+        config.growth_factor = page_size;
+    }
+    
+    config.max_capacity = ARENA_CAPACITY_1GB;
+    config.growth_contract = ARENA_GROWTH_CONTRACT_CHUNKY;
+    
+    return config;
+}
+```
+
+**2. Address Space Aware Configuration**
+
+```c
+// Adjust for 32-bit vs 64-bit address spaces
+ArenaConfig create_address_space_aware_config() {
+    ArenaConfig config = {0};
+    
+    // Detect address space size
+    if (sizeof(void*) == 4) {
+        // 32-bit system
+        config.capacity = ARENA_CAPACITY_4MB;
+        config.max_capacity = ARENA_CAPACITY_256MB;  // Conservative for 32-bit
+        config.growth_contract = ARENA_GROWTH_CONTRACT_REALLOC;
+    } else {
+        // 64-bit system  
+        config.capacity = ARENA_CAPACITY_16MB;
+        config.max_capacity = ARENA_CAPACITY_4GB;    // Generous for 64-bit
+        config.growth_contract = ARENA_GROWTH_CONTRACT_CHUNKY;
+    }
+    
+    return config;
+}
+```
+
+**3. OS-Specific Optimizations**
+
+```c
+// Apply OS-specific optimizations
+void apply_os_optimizations(Arena *arena) {
+#ifdef __linux__
+    // Linux: suggest kernel to merge adjacent pages
+    madvise(arena->head_chunk->base, arena->reserved, MADV_MERGEABLE);
+#endif
+    
+#ifdef _WIN32
+    // Windows: lock pages in memory (if privilege available)
+    // VirtualLock(arena->head_chunk->base, arena->reserved);
+#endif
+    
+#ifdef __APPLE__
+    // macOS: disable memory compression for this arena
+    // vm_protect(mach_task_self(), (vm_address_t)ptr, size, 0, VM_PROT_DEFAULT);
+#endif
+}
+```
+---
+
+**_Cross-Platform Development_**
+
+
+**1. Conditional Compilation**
+
+```c
+// Platform-specific code paths
+void platform_optimized_operation(Arena *arena) {
+#ifdef _WIN32
+    // Windows-specific optimization
+    // Use Windows memory APIs
+#elif defined(__linux__)
+    // Linux-specific optimization  
+    // Use Linux-specific APIs
+#elif defined(__APPLE__)
+    // macOS-specific optimization
+#else
+    // Portable fallback
+#endif
+}
+```
+
+ **2. Platform Detection Macros**
+
+Common macros for fine-grained detection:
+
+```c
+// Operating System
+#ifdef _WIN32
+    // Windows (32-bit or 64-bit)
+#endif
+
+#ifdef _WIN64
+    // Windows 64-bit only
+#endif
+
+#ifdef __linux__
+    // Linux
+#endif
+
+#ifdef __APPLE__
+    // macOS or iOS
+#endif
+
+#ifdef __ANDROID__
+    // Android
+#endif
+
+#ifdef __FreeBSD__
+    // FreeBSD
+#endif
+
+// Architecture
+#ifdef __x86_64__
+    // x86-64
+#endif
+
+#ifdef __i386__
+    // x86 (32-bit)
+#endif
+
+#ifdef __arm__
+    // ARM (32-bit)
+#endif
+
+#ifdef __aarch64__
+    // ARM64
+#endif
+
+#ifdef __powerpc__
+    // PowerPC
+#endif
+```
+
+**3. Portable Configuration Wrapper**
+
+```c
+// Create platform-optimized arena configuration
+ArenaConfig create_platform_optimized_config() {
+    ArenaConfig config = {
+        .growth_contract = ARENA_GROWTH_CONTRACT_REALLOC,
+        .growth_factor = ARENA_GROWTH_FACTOR_REALLOC_2X,
+        .flags = ARENA_FLAG_NONE
+    };
+    
+    // Platform-specific adjustments
+#ifdef _WIN32
+    // Windows: smaller initial size, enforce alignment
+    config.capacity = ARENA_CAPACITY_4MB;
+    config.max_capacity = ARENA_CAPACITY_2GB;
+    config.flags |= ARENA_FLAG_ENFORCE_ALIGNMENT;
+    
+#elif defined(__linux__)
+    // Linux: larger initial size, allow bigger maximum
+    config.capacity = ARENA_CAPACITY_16MB;
+    config.max_capacity = ARENA_CAPACITY_64GB;
+    config.growth_contract = ARENA_GROWTH_CONTRACT_CHUNKY;
+    config.growth_factor = ARENA_GROWTH_FACTOR_CHUNKY_2MB;
+    
+#elif defined(__APPLE__)
+    // macOS: moderate settings
+    config.capacity = ARENA_CAPACITY_8MB;
+    config.max_capacity = ARENA_CAPACITY_4GB;
+    
+#else
+    // Portable defaults
+    config.capacity = ARENA_CAPACITY_4MB;
+    config.max_capacity = ARENA_CAPACITY_256MB;
+    config.flags |= ARENA_FLAG_FILLZEROES;  // Extra safety
+#endif
+    
+    return config;
+}
+```
+---
+
+_**Platform-Specific Testing**_
+
+**1. Testing Different Platforms**
+
+```c
+// Test suite that adapts to platform
+void test_arena_platform_specific() {
+    printf("Testing on: %s\n", arena_platform_str());
+    
+    ArenaConfig config = {0};
+    
+    // Test with platform-appropriate sizes
+    if (sizeof(void*) == 8) {
+        // 64-bit: test large allocations
+        config.capacity = ARENA_CAPACITY_1GB;
+        config.max_capacity = ARENA_CAPACITY_4GB;
+    } else {
+        // 32-bit: test within limits
+        config.capacity = ARENA_CAPACITY_256MB;
+        config.max_capacity = ARENA_CAPACITY_1GB;
+    }
+    
+    Arena arena = arena_create_ex(config);
+    assert(arena.reserved > 0);
+    arena_destroy(&arena);
+}
+```
+
+**2. Platform Limits Testing**
+
+```c
+void test_platform_limits() {
+    // Test arena respects platform limits
+    ArenaConfig config = {
+        .capacity = ARENA_CAPACITY_4KB,
+        .max_capacity = 0,  // Unlimited (dangerous!)
+        .growth_contract = ARENA_GROWTH_CONTRACT_REALLOC,
+        .growth_factor = ARENA_GROWTH_FACTOR_REALLOC_2X
+    };
+    
+    Arena arena = arena_create_ex(config);
+    
+    // Try to allocate until failure (platform-specific limit)
+    size_t total_allocated = 0;
+    while (true) {
+        void *ptr = arena_alloc_raw(&arena, ARENA_CAPACITY_1MB, 8);
+        if (!ptr) {
+            printf("Platform limit reached at: %zu MB\n", total_allocated / (1024*1024));
+            break;
+        }
+        total_allocated += ARENA_CAPACITY_1MB;
+    }
+    
+    arena_destroy(&arena);
+}
+```
+---
+
+_**Platform-Specific Gotchas**_
+
+ **1. Windows-Specific Issues**
+
+**Issue: Allocation Granularity**
+```c
+// Windows VirtualAlloc has 64KB granularity
+// Small arenas waste space
+ArenaConfig bad_windows_config = {
+    .capacity = ARENA_CAPACITY_4KB,  // Actually allocates 64KB!
+    .max_capacity = ARENA_CAPACITY_4KB
+};
+
+// Solution: Use multiples of 64KB or accept waste
+ArenaConfig good_windows_config = {
+    .capacity = ARENA_CAPACITY_64KB,  // Aligns with granularity
+    .max_capacity = ARENA_CAPACITY_64KB
+};
+```
+
+**Issue: Structured Exception Handling (SEH)**
+```c
+// Arena allocations might need SEH protection on Windows
+#ifdef _WIN32
+__try {
+    void *ptr = arena_alloc_raw(&arena, size, alignment);
+    // Use ptr...
+} __except(EXCEPTION_EXECUTE_HANDLER) {
+    // Handle access violation
+}
+#endif
+```
+
+**2. Unix/Linux-Specific Issues**
+
+**Issue: Overcommit and OOM Killer**
+```c
+// Linux may overcommit memory, then OOM killer terminates process
+// Solution: Check allocation carefully
+void *ptr = arena_alloc_raw(&arena, huge_size, alignment);
+if (!ptr) {
+    // Handle gracefully
+    // On Linux, might still crash later due to OOM killer
+}
+```
+
+**Issue: Fork and Memory**
+```c
+// After fork(), memory is copy-on-write
+// Large arenas cause memory duplication
+pid_t pid = fork();
+if (pid == 0) {
+    // Child process: arena memory is duplicated on write
+    // Consider creating new arena in child
+    Arena child_arena = arena_create(ARENA_CAPACITY_4KB);
+}
+```
+
+**3. Cross-Platform Alignment Issues**
+
+**Issue: Different SIMD Requirements**
+```c
+// Different platforms have different SIMD alignment
+#ifdef __AVX512F__
+    alignment = 64;  // AVX-512 needs 64-byte alignment
+#elif defined(__AVX__)
+    alignment = 32;  // AVX needs 32-byte alignment  
+#elif defined(__SSE__)
+    alignment = 16;  // SSE needs 16-byte alignment
+#else
+    alignment = 8;   // Fallback
+#endif
+
+float *data = arena_alloc_raw(&arena, size, alignment);
+```
+---
+
+_**Platform-Specific Configuration Examples**_
+
+**Example 1: High-Performance Server**
+
+```c
+ArenaConfig create_server_config() {
+    ArenaConfig config = {0};
+    
+#ifdef __linux__
+    // Linux server: use huge pages if available
+    config.capacity = ARENA_CAPACITY_2MB;           // Match huge page size
+    config.max_capacity = ARENA_CAPACITY_64GB;
+    config.growth_contract = ARENA_GROWTH_CONTRACT_CHUNKY;
+    config.growth_factor = ARENA_GROWTH_FACTOR_CHUNKY_2MB;
+    config.flags = ARENA_FLAG_ENFORCE_ALIGNMENT;
+    
+#elif defined(_WIN32) || defined(_WIN64)
+    // Windows Server: conservative growth
+    config.capacity = ARENA_CAPACITY_64KB;          // Match allocation granularity
+    config.max_capacity = ARENA_CAPACITY_16GB;
+    config.growth_contract = ARENA_GROWTH_CONTRACT_REALLOC;
+    config.growth_factor = ARENA_GROWTH_FACTOR_REALLOC_2X;
+    config.flags = ARENA_FLAG_ENFORCE_ALIGNMENT | ARENA_FLAG_DEBUG;
+    
+#else
+    // Generic Unix server
+    config.capacity = ARENA_CAPACITY_4MB;
+    config.max_capacity = ARENA_CAPACITY_32GB;
+    config.growth_contract = ARENA_GROWTH_CONTRACT_REALLOC;
+    config.growth_factor = ARENA_GROWTH_FACTOR_REALLOC_4X;
+#endif
+    
+    return config;
+}
+```
+
+**Example 2: Embedded/Mobile Device**
+
+```c
+ArenaConfig create_embedded_config() {
+    ArenaConfig config = {0};
+    
+#ifdef __ANDROID__
+    // Android: memory constrained
+    config.capacity = ARENA_CAPACITY_256KB;
+    config.max_capacity = ARENA_CAPACITY_16MB;
+    config.growth_contract = ARENA_GROWTH_CONTRACT_REALLOC;
+    config.growth_factor = ARENA_GROWTH_FACTOR_REALLOC_2X;
+    config.flags = ARENA_FLAG_FILLZEROES;
+    
+#elif defined(__APPLE__) && (defined(__arm__) || defined(__aarch64__))
+    // iOS: moderate constraints
+    config.capacity = ARENA_CAPACITY_1MB;
+    config.max_capacity = ARENA_CAPACITY_64MB;
+    config.growth_contract = ARENA_GROWTH_CONTRACT_REALLOC;
+    config.growth_factor = ARENA_GROWTH_FACTOR_REALLOC_2X;
+    
+#elif defined(__linux__) && (defined(__arm__) || defined(__aarch64__))
+    // Embedded Linux (Raspberry Pi, etc.)
+    config.capacity = ARENA_CAPACITY_512KB;
+    config.max_capacity = ARENA_CAPACITY_32MB;
+    config.growth_contract = ARENA_GROWTH_CONTRACT_FIXED;  // No growth for predictability
+    config.growth_factor = ARENA_GROWTH_FACTOR_NONE;
+    
+#else
+    // Generic embedded (conservative)
+    config.capacity = ARENA_CAPACITY_64KB;
+    config.max_capacity = ARENA_CAPACITY_4MB;
+    config.growth_contract = ARENA_GROWTH_CONTRACT_FIXED;
+    config.growth_factor = ARENA_GROWTH_FACTOR_NONE;
+    config.flags = ARENA_FLAG_FILLZEROES;
+#endif
+    
+    return config;
+}
+```
+
+**Example 3: Cross-Platform Game Engine**
+
+```c
+ArenaConfig create_game_engine_config(Platform platform) {
+    ArenaConfig config = {0};
+    
+    switch (platform) {
+        case PLATFORM_WINDOWS_PC:
+            config.capacity = ARENA_CAPACITY_16MB;
+            config.max_capacity = ARENA_CAPACITY_2GB;
+            config.growth_contract = ARENA_GROWTH_CONTRACT_CHUNKY;
+            config.growth_factor = ARENA_GROWTH_FACTOR_CHUNKY_16MB;
+            config.flags = ARENA_FLAG_ENFORCE_ALIGNMENT;
+            break;
+            
+        case PLATFORM_PLAYSTATION:
+        case PLATFORM_XBOX:
+            config.capacity = ARENA_CAPACITY_64MB;
+            config.max_capacity = ARENA_CAPACITY_1GB;
+            config.growth_contract = ARENA_GROWTH_CONTRACT_FIXED;  // Console: fixed memory
+            config.growth_factor = ARENA_GROWTH_FACTOR_NONE;
+            config.flags = ARENA_FLAG_ENFORCE_ALIGNMENT;
+            break;
+            
+        case PLATFORM_SWITCH:
+        case PLATFORM_MOBILE:
+            config.capacity = ARENA_CAPACITY_4MB;
+            config.max_capacity = ARENA_CAPACITY_256MB;
+            config.growth_contract = ARENA_GROWTH_CONTRACT_REALLOC;
+            config.growth_factor = ARENA_GROWTH_FACTOR_REALLOC_2X;
+            config.flags = ARENA_FLAG_FILLZEROES;
+            break;
+            
+        default:
+            config.capacity = ARENA_CAPACITY_8MB;
+            config.max_capacity = ARENA_CAPACITY_512MB;
+            config.growth_contract = ARENA_GROWTH_CONTRACT_REALLOC;
+            config.growth_factor = ARENA_GROWTH_FACTOR_REALLOC_2X;
+            break;
+    }
+    
+    return config;
+}
+```
+---
+
+_**Platform Detection Utility**_
+
+```c
+// Comprehensive platform detection
+typedef enum {
+    OS_WINDOWS,
+    OS_LINUX,
+    OS_MACOS,
+    OS_IOS,
+    OS_ANDROID,
+    OS_FREEBSD,
+    OS_UNKNOWN
+} OperatingSystem;
+
+typedef enum {
+    ARCH_X86,
+    ARCH_X64,
+    ARCH_ARM32,
+    ARCH_ARM64,
+    ARCH_PPC,
+    ARCH_UNKNOWN
+} Architecture;
+
+typedef struct {
+    OperatingSystem os;
+    Architecture arch;
+    size_t page_size;
+    size_t address_bits;
+    bool simd_sse;
+    bool simd_avx;
+    bool simd_avx512;
+} SystemInfo;
+
+SystemInfo get_system_info() {
+    SystemInfo info = {0};
+    
+    // Detect OS
+#ifdef _WIN32
+    info.os = OS_WINDOWS;
+#elif defined(__linux__)
+    info.os = OS_LINUX;
+#elif defined(__APPLE__)
+    #include <TargetConditionals.h>
+    #if TARGET_IPHONE_SIMULATOR || TARGET_OS_IPHONE
+        info.os = OS_IOS;
+    #else
+        info.os = OS_MACOS;
+    #endif
+#elif defined(__ANDROID__)
+    info.os = OS_ANDROID;
+#elif defined(__FreeBSD__)
+    info.os = OS_FREEBSD;
+#else
+    info.os = OS_UNKNOWN;
+#endif
+    
+    // Detect architecture
+#ifdef __x86_64__
+    info.arch = ARCH_X64;
+#elif defined(__i386__)
+    info.arch = ARCH_X86;
+#elif defined(__arm__)
+    info.arch = ARCH_ARM32;
+#elif defined(__aarch64__)
+    info.arch = ARCH_ARM64;
+#elif defined(__powerpc__)
+    info.arch = ARCH_PPC;
+#else
+    info.arch = ARCH_UNKNOWN;
+#endif
+    
+    // Get page size
+    info.page_size = _arena_get_platform_page_size();
+    
+    // Address space size
+    info.address_bits = sizeof(void*) * 8;
+    
+    // SIMD support (simplified)
+#ifdef __SSE__
+    info.simd_sse = true;
+#endif
+#ifdef __AVX__
+    info.simd_avx = true;
+#endif
+#ifdef __AVX512F__
+    info.simd_avx512 = true;
+#endif
+    
+    return info;
+}
+
+// Use system info to configure arena
+ArenaConfig create_optimized_config() {
+    SystemInfo info = get_system_info();
+    ArenaConfig config = {0};
+    
+    // Base on OS
+    switch (info.os) {
+        case OS_WINDOWS:
+            config.growth_contract = ARENA_GROWTH_CONTRACT_REALLOC;
+            config.flags = ARENA_FLAG_ENFORCE_ALIGNMENT;
+            break;
+        case OS_LINUX:
+            config.growth_contract = ARENA_GROWTH_CONTRACT_CHUNKY;
+            break;
+        default:
+            config.growth_contract = ARENA_GROWTH_CONTRACT_REALLOC;
+            break;
+    }
+    
+    // Base on architecture
+    if (info.address_bits == 32) {
+        config.max_capacity = ARENA_CAPACITY_1GB;  // 32-bit limit
+    } else {
+        config.max_capacity = ARENA_CAPACITY_16GB; // 64-bit generous
+    }
+    
+    // Base on SIMD support
+    if (info.simd_avx512) {
+        config.flags |= ARENA_FLAG_ENFORCE_ALIGNMENT;
+    }
+    
+    return config;
+}
+```
+---
+
+_**Summary**_
+
+Arena provides comprehensive platform support with automatic detection and platform-specific optimizations. Key points:
+
+1. **Automatic Detection:** Arena detects Windows (32/64), Unix/Linux, or falls back to LIBC
+2. **Platform-Specific Allocation:** Uses `VirtualAlloc` on Windows, `mmap` on Unix, `malloc` for LIBC
+3. **Page Size Awareness:** Detects and uses system page size for optimal allocation
+4. **Cross-Platform Development:** Provides macros and utilities for platform-specific code
+5. **Performance Optimization:** Platform-specific tuning for allocation strategies and alignment
+
+---
+
+# _**Memory poisoning**_
+
+**Overview**
+
+Memory poisoning is a debugging technique that fills memory with specific patterns to help detect common memory errors. Arena provides built-in memory poisoning to identify use-after-free, uninitialized memory access, and other memory corruption issues.
+
+---
+
+**Poison Values**
+
+Arena defines two poison values for different scenarios:
+
+```c
+#define _ARENA_POISON_ALLOC 0xCD  // "Clean" memory - recently allocated
+#define _ARENA_POISON_RESET 0xDD  // "Dead" memory - freed/reset memory
+```
+
+**0xCD - Clean Memory Pattern**
+- **Pattern:** `0xCD` (binary: `11001101`)
+- **Used when:** Memory is freshly allocated (if `ARENA_FLAG_FILLZEROES` is not set)
+- **Purpose:** Identifies uninitialized memory reads
+- **Visual pattern:** `ÌÌÌÌÌÌÌÌ` (when printed as characters)
+
+**0xDD - Dead Memory Pattern**
+- **Pattern:** `0xDD` (binary: `11011101`)
+- **Used when:** Memory is freed via `arena_restore()` with poisoning enabled
+- **Purpose:** Identifies use-after-free errors
+- **Visual pattern:** `ÝÝÝÝÝÝÝÝ` (when printed as characters)
+
+_**How Memory Poisoning Works**_
+
+**1. Allocation Poisoning**
+
+When `ARENA_FLAG_FILLZEROES` is **NOT** set, allocated memory is filled with `0xCD`:
+
+```c
+// Without ARENA_FLAG_FILLZEROES
+Arena arena = arena_create(ARENA_CAPACITY_1MB);
+int *numbers = arena_alloc_raw(&arena, 10 * sizeof(int), alignof(int));
+
+// Memory contains: [0xCD][0xCD][0xCD][0xCD]...
+// Reading before initialization shows 0xCDCDCDCD
+printf("Uninitialized value: %d\n", numbers[0]);  // Prints -842150451 (0xCDCDCDCD)
+```
+
+**Visualization:**
+```
+Memory after allocation:
+┌───┬───┬───┬───┬───┬───┬───┬───┐
+│CD │CD │CD │CD │CD │CD │CD │CD │
+└───┴───┴───┴───┴───┴───┴───┴───┘
+```
+
+**2. Reset/Restore Poisoning**
+
+When using `arena_restore()` with poisoning enabled:
+
+```c
+Arena arena = arena_create(ARENA_CAPACITY_1MB);
+ArenaMark mark = arena_mark(&arena);
+
+int *data = arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
+// Use data...
+
+// Restore with poisoning
+arena_restore(&arena, mark, true);  // true = enable poisoning
+
+// Memory now contains 0xDD
+// Accessing data[0] would show 0xDDDDDDDD
+```
+
+**Visualization:**
+```
+Before restore:    After restore with poisoning:
+┌───┬───┬───┐      ┌───┬───┬───┐
+│Data│Data│Data│  → │DD │DD │DD │
+└───┴───┴───┘      └───┴───┴───┘
+```
+---
+
+_**Enabling Memory Poisoning**_
+
+**Method 1: Allocation Poisoning (No Zero Fill)**
+
+By default (without `ARENA_FLAG_FILLZEROES`), allocations are poisoned with `0xCD`:
+
+```c
+// Default: allocations poisoned with 0xCD
+ArenaConfig config = {
+    .capacity = ARENA_CAPACITY_1MB,
+    .flags = ARENA_FLAG_NONE  // No FILLZEROES = poison with 0xCD
+};
+
+Arena arena = arena_create_ex(config);
+int *data = arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
+
+// data contains 0xCD bytes
+printf("Poisoned value: 0x%08x\n", data[0]);  // 0xcdcdcdcd
+```
+
+**Method 2: Reset/Restore Poisoning**
+
+Enable poisoning when calling `arena_restore()`:
+
+```c
+ArenaMark mark = arena_mark(&arena);
+// ... allocations
+arena_restore(&arena, mark, true);  // true = poison freed memory with 0xDD
+```
+
+**Method 3: Combination with Other Flags**
+
+```c
+// Debug configuration with full poisoning
+ArenaConfig debug_config = {
+    .capacity = ARENA_CAPACITY_1MB,
+    .flags = ARENA_FLAG_DEBUG  // Only debug tracking, not zero fill
+};
+
+// This gives you:
+// 1. Allocation: 0xCD poison (because no FILLZEROES)
+// 2. Restore: Can use arena_restore(..., true) for 0xDD poison
+// 3. Debug tracking of allocations
+```
+---
+
+_**Disabling Memory Poisoning**_
+
+**Method 1: Use Zero Fill Flag**
+
+```c
+// Zero fill overrides poison
+ArenaConfig safe_config = {
+    .capacity = ARENA_CAPACITY_1MB,
+    .flags = ARENA_FLAG_FILLZEROES  // Fills with 0x00 instead of 0xCD
+};
+
+Arena arena = arena_create_ex(safe_config);
+int *data = arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
+
+// data contains 0x00 bytes, not 0xCD
+printf("Zero-filled value: %d\n", data[0]);  // 0
+```
+
+**Method 2: Disable Restore Poisoning**
+
+```c
+// Don't poison on restore
+arena_restore(&arena, mark, false);  // false = don't poison
+```
+---
+
+_**Detecting Memory Errors**_
+
+**1. Use-After-Free Detection**
+
+```c
+Arena arena = arena_create(ARENA_CAPACITY_1MB);
+ArenaMark mark = arena_mark(&arena);
+
+int *ptr = arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
+ptr[0] = 42;  // Initialize
+
+// Restore with poisoning
+arena_restore(&arena, mark, true);
+
+// ERROR: Use after free!
+// This will read 0xDDDDDDDD, not 42
+printf("Use after free: %d (should be 42)\n", ptr[0]);
+// Output: -572662307 (0xDDDDDDDD in signed int)
+```
+
+**Visual Debugging:**
+```c
+// Check for poison pattern
+if (ptr[0] == 0xDDDDDDDD) {
+    printf("ERROR: Use-after-free detected at %p!\n", ptr);
+    // Print memory dump
+    for (int i = 0; i < 10; i++) {
+        printf("%08x ", ptr[i]);
+        if ((i + 1) % 4 == 0) printf("\n");
+    }
+}
+```
+
+**2. Uninitialized Memory Detection**
+
+```c
+Arena arena = arena_create(ARENA_CAPACITY_1MB);
+int *data = arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
+
+// ERROR: Reading uninitialized memory
+if (data[0] == 0xCDCDCDCD) {
+    printf("ERROR: Reading uninitialized memory at %p!\n", data);
+    printf("Value: 0x%08x (0xCDCDCDCD = uninitialized)\n", data[0]);
+}
+```
+
+**3. Double-Free Detection**
+
+```c
+Arena arena = arena_create(ARENA_CAPACITY_1MB);
+ArenaMark mark1 = arena_mark(&arena);
+
+int *ptr = arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
+
+// First free (with poison)
+arena_restore(&arena, mark1, true);
+
+// ERROR: Memory already poisoned with 0xDD
+// If we had another arena_restore here, it would poison again
+// But we can detect if memory already contains poison
+if (ptr[0] == 0xDDDDDDDD) {
+    printf("ERROR: Double-free or use-after-free detected!\n");
+}
+```
+---
+
+_**Advanced Poisoning Techniques**_
+
+**1. Custom Poison Patterns**
+
+While Arena uses fixed patterns, you can implement custom poisoning:
+
+```c
+// Custom memory poisoning system
+typedef enum {
+    POISON_NONE = 0x00,
+    POISON_ALLOC = 0xAB,  // Allocated but uninitialized
+    POISON_FREE = 0xEF,   // Freed memory
+    POISON_CORRUPTED = 0xBAADF00D  // Known corruption marker
+} PoisonPattern;
+
+void custom_poison(void *ptr, size_t size, PoisonPattern pattern) {
+    memset(ptr, pattern, size);
+}
+
+void custom_check_poison(void *ptr, size_t size, PoisonPattern expected) {
+    uint8_t *bytes = (uint8_t*)ptr;
+    for (size_t i = 0; i < size; i++) {
+        if (bytes[i] != (uint8_t)expected) {
+            printf("Memory corruption at byte %zu: 0x%02x != 0x%02x\n",
+                   i, bytes[i], (uint8_t)expected);
+        }
+    }
+}
+```
+
+**2. Guard Pages (Advanced)**
+
+Combine poisoning with guard pages for hardware-assisted detection:
+
+```c
+// Platform-specific guard page implementation
+#ifdef _WIN32
+void add_guard_page(Arena *arena) {
+    DWORD oldProtect;
+    // Make last page inaccessible
+    void *guard = (void*)((uintptr_t)arena->last_chunk->base + 
+                         arena->last_chunk->capacity - 4096);
+    VirtualProtect(guard, 4096, PAGE_NOACCESS, &oldProtect);
+}
+#elif defined(__unix__)
+void add_guard_page(Arena *arena) {
+    void *guard = (void*)((uintptr_t)arena->last_chunk->base + 
+                         arena->last_chunk->capacity - 4096);
+    mprotect(guard, 4096, PROT_NONE);
+}
+#endif
+```
+
+**3. Poisoning with Canaries**
+
+Add canary values to detect buffer overflows:
+
+```c
+typedef struct {
+    uint32_t start_canary;
+    void *user_data;
+    uint32_t end_canary;
+} GuardedAllocation;
+
+void *arena_alloc_guarded(Arena *arena, size_t size, size_t alignment) {
+    size_t total_size = sizeof(GuardedAllocation) + size;
+    GuardedAllocation *ga = arena_alloc_raw(arena, total_size, alignment);
+    
+    ga->start_canary = 0xDEADC0DE;
+    ga->end_canary = 0xDEADC0DE;
+    
+    return &ga->user_data;
+}
+
+void check_guarded_allocation(void *ptr) {
+    GuardedAllocation *ga = (GuardedAllocation*)((uintptr_t)ptr - 
+                                                offsetof(GuardedAllocation, user_data));
+    
+    if (ga->start_canary != 0xDEADC0DE || ga->end_canary != 0xDEADC0DE) {
+        printf("Buffer overflow/underflow detected!\n");
+    }
+}
+```
+---
+
+_**Memory Poisoning in Practice**_
+
+**Example 1: Debug Memory Leaks**
+
+```c
+// Track allocations with poisoning
+typedef struct DebugAlloc {
+    void *ptr;
+    size_t size;
+    const char *file;
+    int line;
+} DebugAlloc;
+
+DebugAlloc *allocations = NULL;
+size_t alloc_count = 0;
+
+void *debug_alloc(Arena *arena, size_t size, size_t alignment, 
+                  const char *file, int line) {
+    void *ptr = arena_alloc_raw(arena, size, alignment);
+    
+    // Track allocation
+    allocations = realloc(allocations, (alloc_count + 1) * sizeof(DebugAlloc));
+    allocations[alloc_count++] = (DebugAlloc){ptr, size, file, line};
+    
+    return ptr;
+}
+
+void debug_check_leaks(Arena *arena) {
+    printf("Checking for memory leaks...\n");
+    
+    // Scan arena memory for non-poisoned areas
+    for (ArenaChunk *chunk = arena->head_chunk; chunk; chunk = chunk->next) {
+        uint8_t *mem = chunk->base;
+        for (size_t i = 0; i < chunk->offset; i += 4) {
+            uint32_t *word = (uint32_t*)(mem + i);
+            
+            if (*word != 0xCDCDCDCD && *word != 0xDDDDDDDD) {
+                // Non-poisoned memory found - potential leak
+                printf("Potential leak at %p in chunk %p\n", 
+                       (void*)(mem + i), chunk);
+                
+                // Find matching tracked allocation
+                for (size_t j = 0; j < alloc_count; j++) {
+                    if (allocations[j].ptr == (void*)(mem + i)) {
+                        printf("  Allocated at %s:%d (size: %zu)\n",
+                               allocations[j].file, 
+                               allocations[j].line,
+                               allocations[j].size);
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+**Example 2: Stress Testing with Poisoning**
+
+```c
+void stress_test_with_poisoning() {
+    Arena arena = arena_create(ARENA_CAPACITY_64KB);
+    
+    for (int iteration = 0; iteration < 1000; iteration++) {
+        ArenaMark mark = arena_mark(&arena);
+        
+        // Allocate random amounts
+        for (int i = 0; i < 100; i++) {
+            size_t size = rand() % 1024 + 1;
+            void *ptr = arena_alloc_raw(&arena, size, 8);
+            
+            // Fill with known pattern
+            memset(ptr, iteration & 0xFF, size);
+        }
+        
+        // Restore with poisoning
+        arena_restore(&arena, mark, true);
+        
+        // Verify everything is poisoned
+        uint8_t *mem = arena.head_chunk->base;
+        for (size_t i = 0; i < arena.head_chunk->offset; i++) {
+            if (mem[i] != 0xDD) {
+                printf("ERROR: Memory not properly poisoned at byte %zu\n", i);
+            }
+        }
+    }
+    
+    arena_destroy(&arena);
+}
+```
+
+**Example 3: Production Debugging Wrapper**
+
+```c
+// Production-safe debugging wrapper
+#ifdef DEBUG
+    #define ALLOC(arena, size, align) \
+        debug_alloc(arena, size, align, __FILE__, __LINE__)
+    
+    #define RESTORE(arena, mark) \
+        do { \
+            debug_check_before_restore(arena, mark); \
+            arena_restore(arena, mark, true); \
+        } while(0)
+#else
+    #define ALLOC(arena, size, align) \
+        arena_alloc_raw(arena, size, align)
+    
+    #define RESTORE(arena, mark) \
+        arena_restore(arena, mark, false)  // No poisoning in release
+#endif
+
+void debug_check_before_restore(Arena *arena, ArenaMark mark) {
+    // Check for non-poisoned memory before restore
+    uint8_t *mem = mark.chunk->base + mark.offset;
+    size_t size = mark.chunk->offset - mark.offset;
+    
+    for (size_t i = 0; i < size; i++) {
+        if (mem[i] != 0xCD) {  // Not the initial poison pattern
+            printf("WARNING: Restoring memory that was written to\n");
+            printf("  Address: %p, Size: %zu bytes\n", mem + i, size - i);
+            break;
+        }
+    }
+}
+```
+---
+
+_**Platform-Specific Poisoning Considerations**_
+
+**1. Windows Debug Heap**
+
+Windows debug heap also uses similar patterns:
+- `0xCD` - Clean memory
+- `0xDD` - Dead memory  
+- `0xFD` - No man's land (buffer guards)
+
+**Arena vs Windows Debug Heap:**
+```c
+// Arena poisoning works independently of Windows debug heap
+// Can be used together for layered debugging
+
+// Enable Windows debug heap
+#ifdef _DEBUG
+    _CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
+#endif
+
+// Arena poisoning adds another layer
+ArenaConfig config = {
+    .flags = ARENA_FLAG_NONE  // Arena will use 0xCD/0xDD
+};
+```
+
+**2. Valgrind and AddressSanitizer**
+
+Memory poisoning interacts with other debugging tools:
+
+**With Valgrind:**
+```c
+// Valgrind may detect poisoned memory as uninitialized
+// Use suppression or combine carefully
+#ifdef RUNNING_ON_VALGRIND
+    // Disable arena poisoning when running under Valgrind
+    ArenaConfig config = {
+        .flags = ARENA_FLAG_FILLZEROES  // Use zeros instead of 0xCD
+    };
+#endif
+```
+
+**With AddressSanitizer (ASAN):**
+```c
+// ASAN may conflict with poisoning patterns
+// Best to disable arena poisoning when using ASAN
+#ifndef __SANITIZE_ADDRESS__
+    // Use arena poisoning
+    arena_restore(&arena, mark, true);
+#else
+    // ASAN handles detection, don't poison
+    arena_restore(&arena, mark, false);
+#endif
+```
+---
+
+_**Performance Impact**_
+
+Memory poisoning has performance costs:
+
+**Allocation Time**
+```c
+// Benchmark: allocation with vs without poisoning
+void benchmark_poisoning() {
+    Arena arena = arena_create(ARENA_CAPACITY_64MB);
+    
+    clock_t start = clock();
+    
+    // Without poisoning (zero fill)
+    for (int i = 0; i < 100000; i++) {
+        void *ptr = arena_alloc_raw(&arena, 1024, 8);
+        // Zero-filled by flag
+    }
+    
+    clock_t mid = clock();
+    arena_reset(&arena);
+    
+    // Change flags to disable zero fill (enable poisoning)
+    arena.flags &= ~ARENA_FLAG_FILLZEROES;
+    
+    for (int i = 0; i < 100000; i++) {
+        void *ptr = arena_alloc_raw(&arena, 1024, 8);
+        // Poisoned with 0xCD
+    }
+    
+    clock_t end = clock();
+    
+    printf("Zero fill: %.2f ms\n", 
+           (double)(mid - start) * 1000 / CLOCKS_PER_SEC);
+    printf("Poisoning: %.2f ms\n", 
+           (double)(end - mid) * 1000 / CLOCKS_PER_SEC);
+}
+```
+
+**Typical Results:**
+- Zero fill (`memset(ptr, 0, size)`): Medium cost
+- Poison fill (`memset(ptr, 0xCD, size)`): Same cost as zero fill
+- No fill: Fastest (but dangerous)
+
+**Reset/Restore Time**
+
+```c
+// Poisoning on restore adds O(n) cost
+void benchmark_restore_poisoning() {
+    Arena arena = arena_create(ARENA_CAPACITY_64MB);
+    
+    // Allocate large amount
+    void *ptr = arena_alloc_raw(&arena, ARENA_CAPACITY_32MB, 8);
+    
+    ArenaMark mark = arena_mark(&arena);
+    
+    clock_t start = clock();
+    arena_restore(&arena, mark, false);  // No poisoning
+    clock_t mid = clock();
+    
+    // Re-allocate
+    ptr = arena_alloc_raw(&arena, ARENA_CAPACITY_32MB, 8);
+    
+    clock_t start2 = clock();
+    arena_restore(&arena, mark, true);   // With poisoning
+    clock_t end = clock();
+    
+    printf("Restore without poison: %.2f ms\n",
+           (double)(mid - start) * 1000 / CLOCKS_PER_SEC);
+    printf("Restore with poison: %.2f ms\n",
+           (double)(end - start2) * 1000 / CLOCKS_PER_SEC);
+}
+```
+
+**Result:** Poisoning adds linear time to restore based on amount of memory being poisoned.
+
+---
+
+_**Best Practices**_
+
+**1. Development vs Production**
+
+```c
+// Development configuration
+#ifdef DEBUG
+    ArenaConfig dev_config = {
+        .capacity = ARENA_CAPACITY_1MB,
+        .flags = ARENA_FLAG_DEBUG  // Poison with 0xCD, track allocations
+    };
+    
+    // Use poisoned restores
+    #define ARENA_RESTORE(arena, mark) arena_restore(arena, mark, true)
+#else
+    // Production configuration  
+    ArenaConfig prod_config = {
+        .capacity = ARENA_CAPACITY_1MB,
+        .flags = ARENA_FLAG_FILLZEROES  // Use zeros, not poison
+    };
+    
+    // Don't poison on restore (performance)
+    #define ARENA_RESTORE(arena, mark) arena_restore(arena, mark, false)
+#endif
+```
+
+**2. Gradual Poisoning Strategy**
+
+```c
+// Phase 1: Basic poisoning
+void phase1_debugging(Arena *arena) {
+    // Start with zero-fill for stability
+    arena->flags |= ARENA_FLAG_FILLZEROES;
+    
+    // ... develop application ...
+    
+    // Phase 1 complete, enable allocation poisoning
+    arena->flags &= ~ARENA_FLAG_FILLZEROES;
+    // Now allocations get 0xCD
+}
+
+// Phase 2: Restore poisoning
+void phase2_debugging(Arena *arena) {
+    // Enable restore poisoning for specific operations
+    ArenaMark mark = arena_mark(&arena);
+    // ... operations ...
+    arena_restore(&arena, mark, true);  // Poison with 0xDD
+}
+
+// Phase 3: Aggressive poisoning
+void phase3_debugging(Arena *arena) {
+    // Poison everything, always
+    arena->flags &= ~ARENA_FLAG_FILLZEROES;
+    // Use poisoned restores everywhere
+}
+```
+
+**3. Poisoning in Multi-threaded Code**
+
+```c
+// Thread-safe poisoning check
+typedef struct {
+    Arena arena;
+    pthread_mutex_t mutex;
+} ThreadSafeArena;
+
+void ts_arena_restore(ThreadSafeArena *tsa, ArenaMark mark, bool poison) {
+    pthread_mutex_lock(&tsa->mutex);
+    
+    // Check if memory is already poisoned (double-free detection)
+    uint8_t *mem = mark.chunk->base + mark.offset;
+    size_t size = mark.chunk->offset - mark.offset;
+    
+    bool already_poisoned = true;
+    for (size_t i = 0; i < size; i++) {
+        if (mem[i] != 0xDD) {
+            already_poisoned = false;
+            break;
+        }
+    }
+    
+    if (already_poisoned && poison) {
+        printf("WARNING: Attempt to poison already poisoned memory\n");
+    }
+    
+    arena_restore(&tsa->arena, mark, poison);
+    pthread_mutex_unlock(&tsa->mutex);
+}
+```
+
+**4. Poisoning for Security**
+
+```c
+// Security-conscious poisoning
+void secure_cleanup(Arena *arena) {
+    // Overwrite sensitive data before freeing
+    for (ArenaChunk *chunk = arena->head_chunk; chunk; chunk = chunk->next) {
+        // Use multiple passes for security
+        memset(chunk->base, 0xFF, chunk->offset);  // Pass 1: ones
+        memset(chunk->base, 0x00, chunk->offset);  // Pass 2: zeros
+        memset(chunk->base, 0xFF, chunk->offset);  // Pass 3: ones again
+        memset(chunk->base, 0xDD, chunk->offset);  // Pass 4: poison pattern
+    }
+    
+    arena_destroy(arena);
+}
+```
+---
+
+_**Common Poisoning Patterns**_
+
+**Pattern 1: Debug Allocation Wrapper**
+
+```c
+typedef struct {
+    uint32_t magic;
+    size_t size;
+    const char *file;
+    int line;
+    uint32_t checksum;
+} AllocHeader;
+
+void *debug_alloc_advanced(Arena *arena, size_t size, size_t alignment,
+                          const char *file, int line) {
+    size_t total = sizeof(AllocHeader) + size;
+    AllocHeader *header = arena_alloc_raw(arena, total, alignment);
+    
+    header->magic = 0xDEADC0DE;
+    header->size = size;
+    header->file = file;
+    header->line = line;
+    header->checksum = compute_checksum(header, sizeof(AllocHeader) - sizeof(uint32_t));
+    
+    // Poison user memory
+    memset(header + 1, 0xCD, size);
+    
+    return header + 1;
+}
+
+void debug_free_check(void *ptr) {
+    AllocHeader *header = (AllocHeader*)ptr - 1;
+    
+    if (header->magic != 0xDEADC0DE) {
+        printf("Memory corruption: bad magic number\n");
+    }
+    
+    if (header->checksum != compute_checksum(header, sizeof(AllocHeader) - sizeof(uint32_t))) {
+        printf("Memory corruption: checksum failed\n");
+    }
+    
+    // Check for buffer overflows by verifying poison pattern
+    uint8_t *end = (uint8_t*)(header + 1) + header->size;
+    for (int i = 0; i < 16; i++) {
+        if (end[i] != 0xCD) {
+            printf("Buffer overflow detected: wrote %zu+%d bytes\n",
+                   header->size, i);
+            break;
+        }
+    }
+}
+```
+
+**Pattern 2: Automated Poisoning Tests**
+
+```c
+void run_poisoning_test_suite() {
+    printf("Running memory poisoning tests...\n");
+    
+    // Test 1: Allocation poisoning
+    {
+        Arena arena = arena_create(ARENA_CAPACITY_1MB);
+        int *ptr = arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
+        
+        bool passed = true;
+        for (int i = 0; i < 100; i++) {
+            if (ptr[i] != 0xCDCDCDCD) {
+                passed = false;
+                break;
+            }
+        }
+        printf("Test 1 - Allocation poisoning: %s\n",
+               passed ? "PASS" : "FAIL");
+        arena_destroy(&arena);
+    }
+    
+    // Test 2: Restore poisoning
+    {
+        Arena arena = arena_create(ARENA_CAPACITY_1MB);
+        ArenaMark mark = arena_mark(&arena);
+        
+        int *ptr = arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
+        for (int i = 0; i < 100; i++) {
+            ptr[i] = i;
+        }
+        
+        arena_restore(&arena, mark, true);
+        
+        bool passed = true;
+        for (int i = 0; i < 100; i++) {
+            if (ptr[i] != 0xDDDDDDDD) {
+                passed = false;
+                break;
+            }
+        }
+        printf("Test 2 - Restore poisoning: %s\n",
+               passed ? "PASS" : "FAIL");
+        arena_destroy(&arena);
+    }
+    
+    // Test 3: Zero fill overrides poison
+    {
+        ArenaConfig config = {
+            .capacity = ARENA_CAPACITY_1MB,
+            .flags = ARENA_FLAG_FILLZEROES
+        };
+        Arena arena = arena_create_ex(config);
+        
+        int *ptr = arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
+        
+        bool passed = true;
+        for (int i = 0; i < 100; i++) {
+            if (ptr[i] != 0) {
+                passed = false;
+                break;
+            }
+        }
+        printf("Test 3 - Zero fill override: %s\n",
+               passed ? "PASS" : "FAIL");
+        arena_destroy(&arena);
+    }
+}
+```
+---
+
+_**Summary**_
+
+Memory poisoning in Arena is a powerful debugging tool that helps identify:
+
+1. **Use-after-free errors** (0xDD pattern)
+2. **Uninitialized memory reads** (0xCD pattern)
+3. **Memory corruption** (unexpected patterns)
+4. **Double-free attempts** (already poisoned memory)
+
+**Key Points:**
+
+- Poisoning is enabled by default when `ARENA_FLAG_FILLZEROES` is not set
+- Use `arena_restore(arena, mark, true)` to poison freed memory
+- Performance cost is linear with memory size
+- Combine with other debugging tools carefully
+- Use in development, disable in production for performance
+
+
+
+
+
+
+
+
+
 
