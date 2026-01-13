@@ -1,6 +1,10 @@
 # _**Complete function list**_
+
 _**Arena Creation and Destruction**_
-```_** arena_create_ex()**_ ```
+
+
+
+**```arena_create_ex() ```**
 ```C
 static inline Arena arena_create_ex(ArenaConfig config);
 ```
@@ -569,7 +573,7 @@ _**Function Categories Quick Reference**_
 | Utility | ```arena_capacity_str```, ```arena_platform_str```, ```arena_abs``` |
 | Helper Macros | ```arena_alloc_struct```, ```arena_alloc_array```, ```arena_alloc_struct_zero```, ```arena_alloc_array_zero``` |
 
-_**Function Availability Matrix**_
+_**Function Availability**_
 
 | Function | Available When |
 |:--------|:------------|
