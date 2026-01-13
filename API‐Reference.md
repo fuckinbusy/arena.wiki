@@ -28,7 +28,7 @@ ArenaConfig config = arena_config_create(
 Arena arena = arena_create_ex(config);
 ```
 
-
+---
 
 **```arena_create()```**
 ```C
