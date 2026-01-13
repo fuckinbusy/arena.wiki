@@ -348,59 +348,23 @@ _**Size and Alignment Information**_
 
 **Structure Sizes (typical 64-bit system)**:
 
-Arena: 80 bytes
+```Arena```: 80 bytes
+```ArenaChunk```: 24 bytes + flexible arra
+```ArenaMemory```: 48 bytes
+```ArenaMark```: 24 bytes
+```ArenaConfig```: 32 bytes
+```ArenaDebugInfo```: 24 bytes
 
-ArenaChunk: 24 bytes + flexible array
-
-ArenaMemory: 48 bytes
-
-ArenaMark: 24 bytes
-
-ArenaConfig: 32 bytes
-
-ArenaDebugInfo: 24 bytes
-
-
-Alignment Requirements:
+**Alignment Requirements:**
 
 * All structures are naturally aligned
-* ArenaChunk is aligned to max_align_t
-* ArenaMemory.data respects requested alignment
+* ```ArenaChunk``` is aligned to ```max_align_t```
+* ```ArenaMemory.data``` respects requested alignment
 
-
-
-
-
-
-
-
-
-
-
+---
 
 # _**Complete function list**_
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
----
 _**Arena Creation and Destruction**_
 
 ---
