@@ -528,6 +528,197 @@ int main() {
 ```
 **Zero-Initialized Allocation Example**
 ```C
+#include <stdio.h>
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+typedef struct {
+    int data[100];
+    float matrix[4][4];
+    char name[64];
+} ComplexStruct;
+
+int main() {
+    Arena arena = arena_create(ARENA_CAPACITY_1MB);
+    
+    // Allocate and zero-initialize a complex structure
+    ComplexStruct *zero_struct = arena_alloc_struct_zero(&arena, ComplexStruct);
+    
+    // All members are guaranteed to be zero
+    printf("First element: %d\n", zero_struct->data[0]);  // 0
+    printf("Matrix[0][0]: %.2f\n", zero_struct->matrix[0][0]);  // 0.00
+    printf("First char: %d\n", zero_struct->name[0]);  // 0 (null terminator)
+    
+    // Compare with non-zero-initialized allocation
+    ComplexStruct *non_zero = arena_alloc_struct(&arena, ComplexStruct);
+    // non_zero contains garbage/uninitialized data
+    
+    arena_destroy(&arena);
+    return 0;
+}
+```
+**Mixed Data Types Example**
+```C
+#include <stdio.h>
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+int main() {
+    Arena arena = arena_create(ARENA_CAPACITY_256KB);
+    
+    // Allocate different types of data
+    int *scores = arena_alloc_array(&arena, 50, int);
+    float *positions = arena_alloc_array(&arena, 100, float);
+    char *name = arena_alloc_raw(&arena, 32, alignof(char));
+    
+    // Initialize
+    for (int i = 0; i < 50; i++) {
+        scores[i] = i * 10;
+    }
+    
+    for (int i = 0; i < 100; i++) {
+        positions[i] = i * 0.1f;
+    }
+    
+    snprintf(name, 32, "Player1");
+    
+    printf("Score[25] = %d\n", scores[25]);
+    printf("Position[75] = %.2f\n", positions[75]);
+    printf("Name: %s\n", name);
+    
+    // All are freed together when arena is destroyed
+    arena_destroy(&arena);
+    return 0;
+}
+```
+**Simple Game Entity Example**
+```C
+#include <stdio.h>
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+typedef struct {
+    float x, y;
+    float velocity_x, velocity_y;
+    int health;
+    char name[32];
+} Entity;
+
+int main() {
+    Arena game_arena = arena_create(ARENA_CAPACITY_4MB);
+    
+    // Create game entities
+    Entity *player = arena_alloc_struct(&game_arena, Entity);
+    player->x = 100.0f;
+    player->y = 200.0f;
+    player->health = 100;
+    snprintf(player->name, 32, "Hero");
+    
+    // Create enemies array
+    int enemy_count = 20;
+    Entity *enemies = arena_alloc_array(&game_arena, enemy_count, Entity);
+    
+    for (int i = 0; i < enemy_count; i++) {
+        enemies[i].x = i * 50.0f;
+        enemies[i].y = 300.0f;
+        enemies[i].health = 50;
+        snprintf(enemies[i].name, 32, "Enemy%d", i + 1);
+    }
+    
+    // Create projectiles
+    typedef struct {
+        float x, y;
+        float angle;
+        float speed;
+    } Projectile;
+    
+    int projectile_count = 100;
+    Projectile *projectiles = arena_alloc_array(&game_arena, projectile_count, Projectile);
+    
+    printf("Game initialized with:\n");
+    printf("  - 1 player\n");
+    printf("  - %d enemies\n", enemy_count);
+    printf("  - %d projectiles\n", projectile_count);
+    
+    // All memory managed by arena
+    arena_destroy(&game_arena);
+    return 0;
+}
+```
+**Configuration Examples**
+```C
+#include <stdio.h>
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+int main() {
+    // Example 1: Fixed-size arena (no growth)
+    Arena fixed_arena = arena_create_ex((ArenaConfig){
+        .capacity = ARENA_CAPACITY_256KB,
+        .max_capacity = ARENA_CAPACITY_256KB,  // Same as capacity = fixed
+        .growth_contract = ARENA_GROWTH_CONTRACT_FIXED,
+        .flags = ARENA_FLAG_FILLZEROES
+    });
+    
+    // Example 2: Chunky growth (adds chunks when full)
+    Arena chunky_arena = arena_create_ex((ArenaConfig){
+        .capacity = ARENA_CAPACITY_4KB,
+        .max_capacity = ARENA_CAPACITY_16MB,
+        .growth_contract = ARENA_GROWTH_CONTRACT_CHUNKY,
+        .growth_factor = ARENA_GROWTH_FACTOR_CHUNKY_4KB,  // Grow by 4KB chunks
+        .flags = ARENA_FLAG_DEBUG  // Enable debug info
+    });
+    
+    // Example 3: Realloc growth (doubles size when full)
+    Arena realloc_arena = arena_create_ex((ArenaConfig){
+        .capacity = ARENA_CAPACITY_8KB,
+        .max_capacity = ARENA_CAPACITY_64MB,
+        .growth_contract = ARENA_GROWTH_CONTRACT_REALLOC,
+        .growth_factor = ARENA_GROWTH_FACTOR_REALLOC_2X,  // Double each time
+        .flags = ARENA_FLAG_NONE
+    });
+    
+    // Clean up
+    arena_destroy(&fixed_arena);
+    arena_destroy(&chunky_arena);
+    arena_destroy(&realloc_arena);
+    
+    return 0;
+}
+```
+**Error Handling Example**
+```C
+#include <stdio.h>
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+int main() {
+    // Create a small fixed arena
+    Arena arena = arena_create(ARENA_CAPACITY_1KB);
+    
+    // Try to allocate more than capacity
+    void *data1 = arena_alloc_raw(&arena, 512, alignof(char));
+    if (data1) printf("First allocation successful\n");
+    
+    void *data2 = arena_alloc_raw(&arena, 1024, alignof(char));  // Too large!
+    if (!data2) {
+        printf("Second allocation failed (expected)\n");
+        if (arena.error == ARENA_ERROR_OOM) {
+            printf("Error: Out of memory\n");
+        }
+    }
+    
+    // Try with invalid alignment (not power of 2)
+    void *data3 = arena_alloc_raw(&arena, 100, 3);  // 3 is not power of 2
+    if (!data3 && arena.error == ARENA_ERROR_INVALID_ALIGNMENT) {
+        printf("Error: Invalid alignment (must be power of 2)\n");
+    }
+    
+    arena_destroy(&arena);
+    return 0;
+}
+```
+
 
 
 
