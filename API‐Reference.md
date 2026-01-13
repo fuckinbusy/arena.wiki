@@ -1,7 +1,7 @@
 # Complete Data Structures List
----
+
 _**Core Structures**_
----
+
 ```Arena```
 
 The main arena structure that manages all memory allocations.
@@ -79,7 +79,8 @@ typedef struct ArenaMemory {
 * ```offset```: Byte offset from ```chunk->base``` to data
 * ```size```: Size of allocation in bytes
 * ```epoch```: Arena epoch at allocation time (for validation)
-Note: Use ```arena_memory_resolve()``` to get valid pointer after arena growth.
+
+**Note**: Use ```arena_memory_resolve()``` to get valid pointer after arena growth.
 
 ---
 
@@ -93,14 +94,14 @@ typedef struct ArenaMark {
     arena_size_t epoch;     // Arena epoch at mark time
 } ArenaMark;
 ```
-Fields:
+**Fields**:
 
 * ```chunk```: Chunk pointer when mark was created
 * ```offset```: Allocation offset when mark was created
 * ```epoch```: Arena epoch when mark was created
 * ```Purpose```: Used with arena_mark() and arena_restore() for temporary allocations.
 
-Purpose: Used with ```arena_mark()``` and ```arena_restore()``` for temporary allocations.
+**Purpose**: Used with ```arena_mark()``` and ```arena_restore()``` for temporary allocations.
 ---
 
 ```ArenaConfig```
@@ -115,7 +116,7 @@ typedef struct ArenaConfig {
     ArenaFlag           flags;           // Arena behavior flags
 } ArenaConfig;
 ```
-Fields:
+**Fields**:
 
 * ```capacity```: Initial arena capacity (use ```ARENA_CAPACITY_*``` macros)
 * ```max_capacity```: Maximum allowed capacity (0 = no limit)
@@ -133,13 +134,194 @@ typedef struct ArenaDebugInfo {
     size_t       total_allocations; // Total number of allocations made
 } ArenaDebugInfo;
 ```
-Fields:
+**Fields**:
 
 * end: Pointer to end of most recent allocation
 * bytes_lost: Cumulative bytes lost due to alignment padding
 * total_allocations: Count of all arena_alloc* calls
 ---
 **_Enumeration Types_**
+
+```ArenaGrowthContract```
+
+Defines how the arena grows when full.
+```C
+typedef enum ArenaGrowthContract : uint32_t {
+    ARENA_GROWTH_CONTRACT_FIXED       = 0,  // Fixed size, no growth
+    ARENA_GROWTH_CONTRACT_REALLOC     = 2,  // Reallocate single chunk
+    ARENA_GROWTH_CONTRACT_CHUNKY      = 4,  // Add new chunks
+} ArenaGrowthContract;
+```
+**Values**:
+
+* ```ARENA_GROWTH_CONTRACT_FIXED```: Arena cannot grow (returns NULL when full)
+* ```ARENA_GROWTH_CONTRACT_REALLOC```: Single chunk grows via realloc()
+* ```ARENA_GROWTH_CONTRACT_CHUNKY```: Adds new chunks when needed
+---
+```ArenaGrowthFactor```
+
+Defines growth factors for different contracts.
+```C
+typedef enum ArenaGrowthFactor : uint32_t {
+    ARENA_GROWTH_FACTOR_NONE          = 0x0,    // No growth (fixed)
+    
+    // For REALLOC contract (multiplication factors)
+    ARENA_GROWTH_FACTOR_REALLOC_2X    = 0x2,    // Double size
+    ARENA_GROWTH_FACTOR_REALLOC_4X    = 0x4,    // Quadruple size
+    ARENA_GROWTH_FACTOR_REALLOC_8X    = 0x8,    // 8x size
+    
+    // For CHUNKY contract (chunk sizes)
+    ARENA_GROWTH_FACTOR_CHUNKY_512B   = 0x200,
+    ARENA_GROWTH_FACTOR_CHUNKY_1KB    = 0x400,
+    ARENA_GROWTH_FACTOR_CHUNKY_2KB    = 0x800,
+    ARENA_GROWTH_FACTOR_CHUNKY_4KB    = 0x1000,
+    ARENA_GROWTH_FACTOR_CHUNKY_8KB    = 0x2000,
+    ARENA_GROWTH_FACTOR_CHUNKY_16KB   = 0x4000,
+    ARENA_GROWTH_FACTOR_CHUNKY_32KB   = 0x8000,
+    ARENA_GROWTH_FACTOR_CHUNKY_64KB   = 0x10000,
+    ARENA_GROWTH_FACTOR_CHUNKY_128KB  = 0x20000,
+    ARENA_GROWTH_FACTOR_CHUNKY_256KB  = 0x40000,
+    ARENA_GROWTH_FACTOR_CHUNKY_512KB  = 0x80000,
+    ARENA_GROWTH_FACTOR_CHUNKY_1MB    = 0x100000,
+    ARENA_GROWTH_FACTOR_CHUNKY_2MB    = 0x200000,
+    ARENA_GROWTH_FACTOR_CHUNKY_MAX    = ARENA_GROWTH_FACTOR_CHUNKY_2MB,
+    ARENA_GROWTH_FACTOR_CHUNKY_MIN    = ARENA_GROWTH_FACTOR_CHUNKY_512B,
+} ArenaGrowthFactor;
+```
+---
+```ArenaAlignment```
+
+Predefined alignment constants.
+```C
+typedef enum ArenaAlignment : uint32_t {
+    // Standard alignments
+    ARENA_ALIGN_2B      = 2,
+    ARENA_ALIGN_4B      = 4,
+    ARENA_ALIGN_8B      = 8,
+    ARENA_ALIGN_16B     = 16,
+    ARENA_ALIGN_32B     = 32,
+    ARENA_ALIGN_64B     = 64,
+    ARENA_ALIGN_128B    = 128,
+    ARENA_ALIGN_256B    = 256,
+    ARENA_ALIGN_512B    = 512,
+    ARENA_ALIGN_DEFAULT = ARENA_ALIGN_16B,
+    
+    // SIMD alignments
+    ARENA_ALIGN_SIMD_MMX       = 8,
+    ARENA_ALIGN_SIMD_SSE       = 16,
+    ARENA_ALIGN_SIMD_AVX       = 32,
+    ARENA_ALIGN_SIMD_CACHELINE = 64,
+    ARENA_ALIGN_SIMD_AVX512    = 512,
+
+    // Cache line alignment
+    ARENA_ALIGN_CACHELINE = 64,
+} ArenaAlignment;
+```
+---
+```ArenaFlag```
+
+Behavior flags for arena configuration.
+
+```C
+typedef enum ArenaFlag {
+    ARENA_FLAG_NONE              = 0,      // No special behavior
+    ARENA_FLAG_FILLZEROES        = 1,      // Fill new memory with zeros
+    ARENA_FLAG_DEBUG             = 1 << 1, // Enable debug information
+    ARENA_FLAG_ENFORCE_ALIGNMENT = 1 << 2, // Force cache line alignment
+    ARENA_FLAG_RESET_AFTER_GROW  = 1 << 3, // Reset after automatic growth
+} ArenaFlag;
+```
+**Values**:
+
+* ```ARENA_FLAG_NONE```: Default behavior
+* ```ARENA_FLAG_FILLZEROES```: All new allocations are zero-initialized
+* ```ARENA_FLAG_DEBUG```: Collect debug statistics
+* ```ARENA_FLAG_ENFORCE_ALIGNMENT```: Force all allocations to cache line alignment
+* ```ARENA_FLAG_RESET_AFTER_GROW```: Automatically reset arena after it grows
+
+---
+
+```ArenaError```
+
+Error codes for arena operations.
+```C
+typedef enum ArenaError {
+    ARENA_ERROR_NONE = 0,               // No error
+    ARENA_ERROR_OOM,                    // Out of memory
+    ARENA_ERROR_INVALID_ALIGNMENT,      // Alignment not power of 2
+} ArenaError;
+```
+
+---
+
+_**Typedefs and Type Aliases**_
+
+```arena_size_t```
+
+Type used for size measurements throughout the arena.
+```C
+typedef uint64_t arena_size_t;
+#define ARENA_SIZE_FMT "%llu"  // Format specifier for printf
+```
+---
+```arena_ptr_t```
+
+Type for pointer arithmetic and alignment calculations.
+```C
+typedef uintptr_t arena_ptr_t;
+```
+
+Purpose: Used internally for safe pointer arithmetic.
+
+---
+
+_**Platform Configuration**_
+
+Platform Detection Macros
+```C
+#define _ARENA_PLATFORM_LIBC  0x0
+#define _ARENA_PLATFORM_WIN32 0x2
+#define _ARENA_PLATFORM_WIN64 0x4
+#define _ARENA_PLATFORM_UNIX  0x8
+
+// Automatically detected unless manually defined
+#ifndef ARENA_PLATFORM
+    #if defined(_WIN32)
+        #define ARENA_PLATFORM _ARENA_PLATFORM_WIN32
+    #elif defined(_WIN64)
+        #define ARENA_PLATFORM _ARENA_PLATFORM_WIN64
+    #elif defined(__unix__) || defined(__linux__)
+        #define ARENA_PLATFORM _ARENA_PLATFORM_UNIX
+    #else
+        #define ARENA_PLATFORM _ARENA_PLATFORM_LIBC
+    #endif
+#endif
+```
+
+**Values**:
+
+* _ARENA_PLATFORM_WIN32: 32-bit Windows
+* _ARENA_PLATFORM_WIN64: 64-bit Windows
+* _ARENA_PLATFORM_UNIX: Unix/Linux systems
+* _ARENA_PLATFORM_LIBC: Fallback using standard C library
+
+---
+
+_**Memory Allocation Types**_
+
+**Allocation Type Constants**
+``C
+#define ARENA_ALLOC_TYPE_SMALL 0x0  // Heap allocation (malloc/free)
+#define ARENA_ALLOC_TYPE_BIG   0x1  // Page allocation (mmap/VirtualAlloc)
+```
+
+
+
+
+
+
+
+
 
 
 
