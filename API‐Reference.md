@@ -404,13 +404,158 @@ Absolute value function.
 ```C
 long long abs_val = arena_abs(-42); // Returns 42
 ```
+```C
+long long abs_val = arena_abs(-42); // Returns 42
+```
+_**Internal Functions (Exported but Internal Use)**_
 
+```_**_arena_sadd()**_```
+```C
+_ARENA_FORCE_INLINE arena_size_t _arena_sadd(
+    arena_size_t a,
+    arena_size_t b,
+    arena_size_t max
+);
+```
+Safe addition with overflow protection.
 
+```_**_arena_smul()**_```
+```C
+_ARENA_FORCE_INLINE arena_size_t _arena_smul(
+    arena_size_t a,
+    arena_size_t b,
+    arena_size_t max
+);
+```
+Safe multiplication with overflow protection.
 
+```_**_arena_is_pow2()**_```
+```C
+_ARENA_FORCE_INLINE bool _arena_is_pow2(size_t value);
+```
+Checks if value is power of two.
 
+``` _**_arena_is_aligned_to()**_ ```
+```C
+_ARENA_FORCE_INLINE bool _arena_is_aligned_to(
+    arena_size_t value,
+    size_t alignment
+);
+```
+Checks if value is aligned to given alignment.
 
+```_**_arena_align_up()**_```
+```C
+_ARENA_FORCE_INLINE arena_size_t _arena_align_up(
+    arena_size_t value,
+    size_t alignment
+);
+```
+Aligns value up to nearest multiple of alignment.
 
+```_**_arena_downcast_size()**_```
+```C
+_ARENA_FORCE_INLINE size_t _arena_downcast_size(
+    arena_size_t value,
+    bool *overflow
+);
+```
+Safely downcasts ```arena_size_t``` to ```size_t```.
 
+```_**_arena_get_platform_page_size()**_```
+```C
+_ARENA_FORCE_INLINE size_t _arena_get_platform_page_size();
+```
+Returns platform page size.
+
+```_**_arena_set_error()**_```
+```C
+_ARENA_FORCE_INLINE void _arena_set_error(
+    Arena *arena,
+    ArenaError flag
+);
+```
+Sets arena error flag.
+
+```_**_arena_calc_chunk_real_size()**_```
+```C
+_ARENA_FORCE_INLINE size_t _arena_calc_chunk_real_size(
+    arena_size_t capacity
+);
+```
+Calculates real allocation size including metadata.
+
+```_**_arena_alloc_chunk()**_```
+```C
+static inline void *_arena_alloc_chunk(
+    size_t chunk_capacity,
+    uint32_t alloc_type
+);
+```
+Allocates a new chunk (internal use).
+
+```_**_arena_calc_realloc_size()**_```
+```C
+static inline size_t _arena_calc_realloc_size(
+    Arena *arena,
+    arena_size_t required_chunk_capacity
+);
+```
+Calculates reallocation size for growth.
+
+```_**_arena_realloc()**_```
+```C
+static inline ArenaChunk *_arena_realloc(
+    Arena* arena,
+    size_t required_chunk_capacity
+);
+```
+Reallocates arena chunk (internal use).
+
+```**__arena_calc_alloc_data()_**```
+```C
+static inline void _arena_calc_alloc_data(
+    ArenaChunk *last_chunk,
+    arena_size_t size,
+    size_t alignment,
+    arena_ptr_t *address,
+    arena_ptr_t *aligned_address,
+    arena_size_t *new_offset,
+    arena_size_t *lost_bytes
+);
+```
+Calculates allocation parameters (internal use).
+
+_**Helper Macros for Common Operations**_
+
+**Allocation Macros**
+```C
+#define arena_alloc_struct(pArena, type) \
+    ((type*)arena_alloc_raw((pArena), sizeof(type), alignof(type)))
+
+#define arena_alloc_array(pArena, size, type) \
+    ((size) == 0 ? NULL : (type*)arena_alloc_raw((pArena), sizeof(type)*(size), alignof(type)))
+
+#define arena_alloc_struct_zero(pArena, type) \
+    ((type*)arena_alloc_zero((pArena), sizeof(type), alignof(type)))
+
+#define arena_alloc_array_zero(pArena, size, type) \
+    ((size) == 0 ? NULL : (type*)arena_alloc_zero((pArena), sizeof(type)*(size), alignof(type)))
+```
+Example:
+```C
+// Allocate single struct
+Player *player = arena_alloc_struct(&arena, Player);
+
+// Allocate array of 100 structs
+Enemy *enemies = arena_alloc_array(&arena, 100, Enemy);
+
+// Allocate and zero single struct
+Settings *settings = arena_alloc_struct_zero(&arena, Settings);
+
+// Allocate and zero array
+float *zeros = arena_alloc_array_zero(&arena, 1000, float);
+```
 
 # Type definitions
 
