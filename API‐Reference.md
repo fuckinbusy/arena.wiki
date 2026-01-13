@@ -107,13 +107,15 @@ Destroys an arena and frees all associated memory.
 
 ``` arena_destroy(&arena); ```
 
-
+---
 
 
 
 
 
 _**Memory Allocation Functions**_
+
+---
 
 **```arena_alloc_raw()```**
 ```C
@@ -146,7 +148,7 @@ int *numbers = (int*)arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
 
 
 
-
+---
 
 
 
@@ -177,7 +179,7 @@ ArenaMemory mem = arena_alloc(&arena, sizeof(Matrix4x4), 16);
 Matrix4x4 *matrix = (Matrix4x4*)mem.data;
 ```
 
-
+---
 
 
 
@@ -211,7 +213,7 @@ float *zeroed_floats = (float*)arena_alloc_zero_raw(
 );
 ```
 
-
+---
 
 **```arena_alloc_zero()```**
 
@@ -237,10 +239,11 @@ ArenaMemory mem = arena_alloc_zero(&arena, sizeof(ComplexStruct), 16);
 ComplexStruct *data = (ComplexStruct*)mem.data; // All zeros
 ```
 
-
+---
 
 _**Arena Management Functions**_
 
+---
 
 ```arena_reset()```
 
@@ -262,7 +265,7 @@ Note: Invalidates all previous allocations
 // Reuse arena for new data
 arena_reset(&scratch_arena);
 ```
-
+---
 
 
 ```arena_grow()```
@@ -290,7 +293,7 @@ if (!arena_grow(&arena, arena.reserved * 2)) {
     printf("Failed to grow arena\n");
 }
 ```
-
+---
 
 
 **```arena_mark()```**
@@ -313,7 +316,7 @@ ArenaMark start = arena_mark(&arena);
 // ... allocations
 arena_restore(&arena, start, false); // Roll back
 ```
-
+---
 
 
 **``` arena_restore() ```**
@@ -345,7 +348,7 @@ char *temp = arena_alloc_raw(&arena, 1024, alignof(char));
 // Restore to mark (free temp memory)
 arena_restore(&arena, mark, true);
 ```
-
+---
 
 
 **```arena_memory_resolve()```**
@@ -373,8 +376,10 @@ ArenaMemory mem = arena_alloc(&arena, sizeof(Data), 8);
 Data *data = (Data*)arena_memory_resolve(&arena, &mem);
 ```
 
-
+---
 _**Utility Functions**_
+
+---
 
 **```arena_memcpy()```**
 
@@ -403,7 +408,7 @@ Note: Only available if ```ARENA_USE_STD_STRING``` is not defined.
 char *dest = arena_alloc_raw(&arena, 100, alignof(char));
 arena_memcpy(dest, source_string, 100);
 ```
-
+---
 
 
 **```arena_memset()```**
@@ -433,7 +438,7 @@ Note: Only available if ```ARENA_USE_STD_STRING``` is not defined
 int *array = arena_alloc_array(&arena, 100, int);
 arena_memset(array, 0, 100 * sizeof(int));
 ```
-
+---
 
 
 **```arena_strdup()```**
@@ -461,7 +466,7 @@ Note: Only available if ```ARENA_USE_STD_STRING``` is not defined.
 char *copy = arena_strdup(&arena, "Hello, World!");
 ```
 
-
+---
 
 ```arena_strlen()```
 
@@ -484,7 +489,7 @@ Note: Only available if ```ARENA_USE_STD_STRING``` is not defined
 size_t len = arena_strlen("Hello");
 ```
 
-
+---
 
 **```arena_strlen_fast()```**
 
@@ -506,9 +511,10 @@ Note: Optimized version of ```arena_strlen()```
 ```C
 size_t len = arena_strlen_fast(long_string);
 ```
-
+---
 
 _**Helper Functions**_
+---
 
 ```arena_capacity_str()```
 
@@ -528,7 +534,7 @@ Converts capacity value to human-readable string.
 printf("Arena capacity: %s\n", arena_capacity_str(arena.reserved));
 ```
 
-
+---
 
 **```arena_platform_str()```**
 
@@ -544,7 +550,7 @@ Returns:
 ```C
 printf("Platform: %s\n", arena_platform_str());
 ```
-
+---
 
 
 **```arena_abs()```**
@@ -569,9 +575,10 @@ long long abs_val = arena_abs(-42); // Returns 42
 ```C
 long long abs_val = arena_abs(-42); // Returns 42
 ```
-
+---
 
 _**Helper Macros for Common Operations**_
+
 
 **Allocation Macros**
 ```C
