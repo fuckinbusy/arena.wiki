@@ -718,13 +718,95 @@ int main() {
     return 0;
 }
 ```
-
-
-
-
 # _**Common patterns**_
 
+Arena excels at certain memory allocation patterns. Here are the most common and effective ways to use it:
 
+**Pattern 1: Frame-Based Allocation (Games & Simulations)**
+Perfect for games where you need temporary memory each frame that gets cleared at the end.
+```C
+// Game loop structure
+typedef struct {
+    Arena frame_arena;      // Reset every frame
+    Arena level_arena;      // Reset each level
+    Arena persistent_arena; // Never reset
+} GameMemory;
+
+void init_game(GameMemory *mem) {
+    mem->frame_arena = arena_create(ARENA_CAPACITY_2MB);
+    mem->level_arena = arena_create(ARENA_CAPACITY_16MB);
+    mem->persistent_arena = arena_create(ARENA_CAPACITY_64MB);
+}
+
+void update_frame(GameMemory *mem) {
+    // Allocate temporary frame data
+    Particle *particles = arena_alloc_array(&mem->frame_arena, 1000, Particle);
+    SoundEffect *sounds = arena_alloc_array(&mem->frame_arena, 50, SoundEffect);
+    char *debug_text = arena_alloc_raw(&mem->frame_arena, 1024, alignof(char));
+    
+    // Process game logic...
+    
+    // Reset for next frame (O(1) operation!)
+    arena_reset(&mem->frame_arena);
+}
+
+void load_level(GameMemory *mem, const char *level_name) {
+    // Clear previous level data
+    arena_reset(&mem->level_arena);
+    
+    // Load new level into level arena
+    LevelData *level = arena_alloc_struct(&mem->level_arena, LevelData);
+    level->entities = arena_alloc_array(&mem->level_arena, 200, Entity);
+    level->textures = arena_alloc_array(&mem->level_arena, 50, Texture);
+    
+    // Persistent data stays across levels
+    GameSettings *settings = arena_alloc_struct(&mem->persistent_arena, GameSettings);
+    PlayerProfile *profile = arena_alloc_struct(&mem->persistent_arena, PlayerProfile);
+}
+```
+**Pattern 2: Scratch Memory for Algorithms**
+
+Use for temporary computations without heap fragmentation.
+```C
+// Matrix multiplication with scratch space
+Matrix* matrix_multiply(Arena *scratch, const Matrix *a, const Matrix *b) {
+    ArenaMark mark = arena_mark(scratch);
+    
+    // Allocate temporary buffers
+    float *temp1 = arena_alloc_array(scratch, a->rows * b->cols, float);
+    float *temp2 = arena_alloc_array(scratch, a->cols, float);
+    
+    // Perform computation...
+    for (int i = 0; i < a->rows; i++) {
+        // Use temp buffers
+    }
+    
+    // Allocate result in persistent arena (not scratch)
+    Matrix *result = malloc(sizeof(Matrix));
+    result->data = malloc(sizeof(float) * a->rows * b->cols);
+    
+    // Copy result out
+    
+    // Free scratch memory (either reset or restore)
+    arena_restore(scratch, mark, false);
+    
+    return result;
+}
+
+// Usage
+Arena scratch = arena_create(ARENA_CAPACITY_1MB);
+Matrix *result = matrix_multiply(&scratch, &mat_a, &mat_b);
+arena_destroy(&scratch);
+```
+**Pattern 3: Builder/Accumulator Pattern**
+Build complex data structures incrementally.
+```C
+// String builder using arena
+typedef struct {
+    Arena arena;
+    char *buffer;
+    size_t length;
+```
 
 
 
