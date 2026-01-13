@@ -477,7 +477,7 @@ _ARENA_FORCE_INLINE void _arena_set_error(
 ```
 Sets arena error flag.
 
-```_**_arena_calc_chunk_real_size()**_```
+`````_arena_calc_chunk_real_size()```
 ```C
 _ARENA_FORCE_INLINE size_t _arena_calc_chunk_real_size(
     arena_size_t capacity
@@ -485,7 +485,7 @@ _ARENA_FORCE_INLINE size_t _arena_calc_chunk_real_size(
 ```
 Calculates real allocation size including metadata.
 
-```_**_arena_alloc_chunk()**_```
+```**_arena_alloc_chunk()**```
 ```C
 static inline void *_arena_alloc_chunk(
     size_t chunk_capacity,
@@ -494,7 +494,7 @@ static inline void *_arena_alloc_chunk(
 ```
 Allocates a new chunk (internal use).
 
-```_**_arena_calc_realloc_size()**_```
+```**_arena_calc_realloc_size()**```
 ```C
 static inline size_t _arena_calc_realloc_size(
     Arena *arena,
@@ -503,7 +503,7 @@ static inline size_t _arena_calc_realloc_size(
 ```
 Calculates reallocation size for growth.
 
-```_**_arena_realloc()**_```
+```**_arena_realloc()**```
 ```C
 static inline ArenaChunk *_arena_realloc(
     Arena* arena,
@@ -556,6 +556,19 @@ Settings *settings = arena_alloc_struct_zero(&arena, Settings);
 // Allocate and zero array
 float *zeros = arena_alloc_array_zero(&arena, 1000, float);
 ```
+_**Function Categories Quick Reference**_
+
+| Category | Functions |
+|:--------|:------------|
+| Creation/Destruction | ```arena_create_ex```, ```arena_create```, ```arena_config_create```, ```arena_destroy``` |
+| Basic Allocation | ```arena_alloc_raw```, ```arena_alloc``` |
+| Zero Allocation | ```arena_alloc_zero_raw```, ```arena_alloc_zero``` |
+| Arena Management | ```arena_reset```, ```arena_grow```, ```arena_mark```, ```arena_restore``` |
+| Memory Operations | ```arena_memcpy```, ```arena_memset```, ```arena_strdup``` |
+| String Operations | ```arena_strlen```, ```arena_strlen_fast``` |
+| Utility | ```arena_capacity_str```, ```arena_platform_str```, ```arena_abs``` |
+| Helper Macros | ```arena_alloc_struct```, ```arena_alloc_array```, ```arena_alloc_struct_zero```, ```arena_alloc_array_zero``` |
+
 
 # Type definitions
 
