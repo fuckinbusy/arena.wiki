@@ -1,9 +1,5 @@
 # Arena Configuration
 
----
-
-**_ArenaConfig Explained_**
-
 **Overview**
 
 The `ArenaConfig` structure is the central configuration mechanism for creating arenas with specific behaviors, performance characteristics, and memory management strategies. It allows fine-grained control over how the arena allocates, grows, and manages memory.
