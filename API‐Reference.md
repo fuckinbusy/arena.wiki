@@ -20,12 +20,12 @@ Creates a new arena with custom configuration.
 ``` Arena ```: Initialized arena instance, or ```ARENA_EMPTY``` on failure
 ```C
 Arena arena = arena_create_ex(arena_config_create(
-        ARENA_CAPACITY_1KB,
-        ARENA_CAPACITY_8KB,
-        ARENA_GROWTH_CONTRACT_FIXED,
-        ARENA_GROWTH_FACTOR_NONE,
-        ARENA_FLAG_DEBUG
-    ));
+    ARENA_CAPACITY_1KB,
+    ARENA_CAPACITY_8KB,
+    ARENA_GROWTH_CONTRACT_FIXED,
+    ARENA_GROWTH_FACTOR_NONE,
+    ARENA_FLAG_DEBUG
+));
 ```
 
 ---
