@@ -569,6 +569,42 @@ _**Function Categories Quick Reference**_
 | Utility | ```arena_capacity_str```, ```arena_platform_str```, ```arena_abs``` |
 | Helper Macros | ```arena_alloc_struct```, ```arena_alloc_array```, ```arena_alloc_struct_zero```, ```arena_alloc_array_zero``` |
 
+_**Function Availability Matrix**_
+
+| Function | Available When |
+|:--------|:------------|
+| Standard memory functions | When ```ARENA_USE_STD_STRING``` is not defined |
+| ```arena_strdup``` | When ```ARENA_USE_STD_STRING``` is not defined |
+| ```arena_strlen``` |  When ```ARENA_USE_STD_STRING``` is not defined |
+| ```arena_strlen_fast``` | When ```ARENA_USE_STD_STRING``` is not defined |
+| All other functions | Always available |
+
+_**Error Handling**_
+
+Functions that can fail return:
+```NULL``` for pointer-returning functions
+```ARENA_EMPTY``` for ```arena_create_ex()```
+```false``` for boolean-returning functions
+Check ```arena->error``` after failure:
+```C
+void *ptr = arena_alloc_raw(&arena, size, alignment);
+if (!ptr) {
+    switch (arena.error) {
+        case ARENA_ERROR_OOM:
+            printf("Out of memory\n");
+            break;
+        case ARENA_ERROR_INVALID_ALIGNMENT:
+            printf("Invalid alignment (must be power of 2)\n");
+            break;
+        case ARENA_ERROR_NONE:
+        default:
+            printf("Unknown error\n");
+            break;
+    }
+}
+```
+
+
 
 # Type definitions
 
