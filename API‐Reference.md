@@ -50,6 +50,8 @@ Arena arena = arena_create(ARENA_CAPACITY_1MB);
 
 
 
+
+
 **```arena_config_create()```**
 
 ```C
@@ -87,6 +89,10 @@ ArenaConfig config = arena_config_create(
 
 
 
+
+
+
+
 **```arena_destroy()```**
 
 ```C
@@ -101,6 +107,9 @@ Destroys an arena and frees all associated memory.
 **Note**: After destruction, the arena should not be used.
 
 ``` arena_destroy(&arena); ```
+
+
+
 
 
 
@@ -134,6 +143,14 @@ int *numbers = (int*)arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
 
 
 
+
+
+
+
+
+
+
+
 ``` _**arena_alloc()**_ ```
 
 ```C
@@ -160,6 +177,8 @@ Allocates memory and returns metadata in an ``` ArenaMemory ``` structure.
 ArenaMemory mem = arena_alloc(&arena, sizeof(Matrix4x4), 16);
 Matrix4x4 *matrix = (Matrix4x4*)mem.data;
 ```
+
+
 
 
 
