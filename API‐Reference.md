@@ -1,9 +1,177 @@
+# Complete Data Structures List
+---
+_**Core Structures**_
+---
+```Arena```
+
+The main arena structure that manages all memory allocations.
+
+```C
+typedef struct Arena {
+    arena_size_t        reserved;        // Memory reserved for user data
+    arena_size_t        max_capacity;    // Maximum arena capacity
+    arena_size_t        growth_factor;   // Growth factor (depends on contract)
+    ArenaGrowthContract growth_contract; // Growth strategy
+    ArenaFlag           flags;           // Arena behavior flags
+    ArenaError          error;           // Current error state
+    uint32_t            alloc_type;      // How arena memory was allocated
+    arena_size_t        epoch;           // Incremented on reset for invalidation
+    
+    ArenaChunk          *head_chunk;     // First chunk in list
+    ArenaChunk          *last_chunk;     // Current/last chunk in list
+    
+    ArenaDebugInfo      debug;           // Debug information
+} Arena;
+```
+**Fields**:
+
+* ```reserved```: Total memory reserved across all chunks (bytes available for user data)
+* ```max_capacity```: Maximum allowed capacity (0 = unlimited)
+* ```growth_factor```: How much to grow when needed (depends on ```growth_contract```)
+* ```growth_contract```: Growth strategy (```ARENA_GROWTH_CONTRACT_*```)
+* ```flags```: Behavior flags (```ARENA_FLAG_*```)
+* ```error```: Last error that occurred (```ARENA_ERROR_*```)
+* ```alloc_type```: Allocation method (```ARENA_ALLOC_TYPE_*```)
+* ```epoch```: Incremented on reset to invalidate old pointers
+* ```head_chunk```: Pointer to first memory chunk
+* ```last_chunk```: Pointer to current/last memory chunk
+* ```debug```: Debug information (only valid when ```ARENA_FLAG_DEBUG``` is set)
+---
+
+```ArenaChunk```
+
+Represents a single block of memory in the arena.
+
+```C
+typedef struct ArenaChunk {
+    struct ArenaChunk  *next;      // Pointer to next chunk (NULL for last)
+    arena_size_t       capacity;   // Total capacity of this chunk
+    arena_size_t       offset;     // Current allocation offset
+    uint8_t            base[];     // Flexible array member for actual memory
+} ArenaChunk;
+```
+**Fields**:
+
+* ```next```: Linked list pointer to next chunk (NULL if this is the last chunk)
+* ```capacity```: Total size of usable memory in this chunk (bytes)
+* ```offset```: Current allocation position within this chunk
+* ```base```: Start of usable memory (zero-length array at end of struct)
+
+---
+```ArenaMemory```
+
+Metadata structure returned by arena_alloc() to track allocations.
+```C
+typedef struct ArenaMemory {
+    ArenaChunk   *chunk;    // Pointer to containing chunk
+    void         *data;     // Pointer to allocated data
+    size_t       alignment; // Alignment used for allocation
+    arena_size_t offset;    // Offset from chunk base to data
+    arena_size_t size;      // Size of allocated memory
+    arena_size_t epoch;     // Arena epoch when allocated
+} ArenaMemory;
+```
+**Fields**:
+
+* ```chunk```: Pointer to chunk containing this allocation
+* ```data```: Pointer to allocated memory (may be invalid after arena growth)
+* ```alignment```: Alignment requirement used
+* ```offset```: Byte offset from ```chunk->base``` to data
+* ```size```: Size of allocation in bytes
+* ```epoch```: Arena epoch at allocation time (for validation)
+Note: Use ```arena_memory_resolve()``` to get valid pointer after arena growth.
+
+---
+
+```ArenaMark```
+
+Bookmark for saving and restoring arena state.
+```C
+typedef struct ArenaMark {
+    ArenaChunk   *chunk;    // Chunk pointer at mark time
+    arena_size_t offset;    // Offset within chunk at mark time
+    arena_size_t epoch;     // Arena epoch at mark time
+} ArenaMark;
+```
+Fields:
+
+* ```chunk```: Chunk pointer when mark was created
+* ```offset```: Allocation offset when mark was created
+* ```epoch```: Arena epoch when mark was created
+* ```Purpose```: Used with arena_mark() and arena_restore() for temporary allocations.
+
+Purpose: Used with ```arena_mark()``` and ```arena_restore()``` for temporary allocations.
+---
+
+```ArenaConfig```
+
+Configuration structure for arena creation.
+```C
+typedef struct ArenaConfig {
+    arena_size_t        capacity;        // Initial capacity
+    arena_size_t        max_capacity;    // Maximum capacity (0 = unlimited)
+    ArenaGrowthContract growth_contract; // Growth strategy
+    size_t              growth_factor;   // Growth factor (contract-specific)
+    ArenaFlag           flags;           // Arena behavior flags
+} ArenaConfig;
+```
+Fields:
+
+* ```capacity```: Initial arena capacity (use ```ARENA_CAPACITY_*``` macros)
+* ```max_capacity```: Maximum allowed capacity (0 = no limit)
+* ```growth_contract```: Growth strategy (```ARENA_GROWTH_CONTRACT_*```)
+* ```growth_factor```: How much to grow (interpretation depends on contract)
+* ```flags```: Behavior flags (```ARENA_FLAG_*```)
+---
+```ArenaDebugInfo```
+
+Debug information structure (only populated when ```ARENA_FLAG_DEBUG``` is set).
+```C
+typedef struct ArenaDebugInfo {
+    uint8_t      *end;              // Address to end of last allocated block
+    arena_size_t bytes_lost;        // Total bytes lost to alignment
+    size_t       total_allocations; // Total number of allocations made
+} ArenaDebugInfo;
+```
+Fields:
+
+* end: Pointer to end of most recent allocation
+* bytes_lost: Cumulative bytes lost due to alignment padding
+* total_allocations: Count of all arena_alloc* calls
+---
+**_Enumeration Types_**
+
+
+
+
+
+
 # _**Complete function list**_
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 ---
 _**Arena Creation and Destruction**_
 
-
+---
 
 **```arena_create_ex() ```**
 ```C
@@ -659,7 +827,20 @@ if (!ptr) {
 
 
 
-# Type definitions
+# Type de
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 # Macros and constants
