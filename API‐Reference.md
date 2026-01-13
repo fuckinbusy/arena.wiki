@@ -314,8 +314,58 @@ _**Memory Allocation Types**_
 #define ARENA_ALLOC_TYPE_SMALL 0x0  // Heap allocation (malloc/free)
 #define ARENA_ALLOC_TYPE_BIG   0x1  // Page allocation (mmap/VirtualAlloc)
 ```
+Determination: Based on ```ARENA_PAGE_ALIGN_THRESHOLD``` (default 8192 bytes)
+
+* Smaller than threshold: ```ARENA_ALLOC_TYPE_SMALL``` (malloc)
+* Larger than threshold: ```ARENA_ALLOC_TYPE_BIG``` (platform-specific)
+
+---
+_**Structure Relationships**_
+
+```C
+ArenaConfig
+    │
+    ▼
+Arena
+ ├── config : ArenaConfig
+ ├── head   ───────────────▶ ArenaChunk ───────▶ ArenaChunk ───────▶ ... (linked list)
+ │                             │                     │
+ │                             ▼                     ▼
+ │                         uint8_t base[]        uint8_t base[]
+ │
+ ├── debug_info ───────────▶ ArenaDebugInfo
+ │                             │
+ │                             └── tracks allocations inside ArenaChunk.base[]
+ │
+ └── current_memory ───────▶ ArenaMemory
+                               │
+                               ▼
+                     points to ArenaChunk.base[] + offset
+
+```
+---
+_**Size and Alignment Information**_
+
+**Structure Sizes (typical 64-bit system)**:
+
+Arena: 80 bytes
+
+ArenaChunk: 24 bytes + flexible array
+
+ArenaMemory: 48 bytes
+
+ArenaMark: 24 bytes
+
+ArenaConfig: 32 bytes
+
+ArenaDebugInfo: 24 bytes
 
 
+Alignment Requirements:
+
+* All structures are naturally aligned
+* ArenaChunk is aligned to max_align_t
+* ArenaMemory.data respects requested alignment
 
 
 
