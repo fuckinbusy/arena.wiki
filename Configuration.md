@@ -1409,5 +1409,685 @@ Choosing the right growth strategy is critical for arena performance and memory 
 - **Realloc:** When you need contiguous memory and moderate growth
 - **Chunky:** When you need fast growth and can handle non-contiguous memory
 
+---
 
+**_# Alignment options_**
+
+**Overview**
+
+Alignment is critical for memory performance, especially with modern CPUs and SIMD instructions. Arena provides comprehensive alignment control to optimize memory access patterns, prevent false sharing, and enable hardware acceleration.
+
+---
+
+**Basic Alignment Concept**
+
+**What is alignment?**
+Memory alignment means data addresses are multiples of specific values (2, 4, 8, 16, etc.). Proper alignment:
+
+- Improves CPU cache performance
+- Enables SIMD instructions
+- Prevents segmentation faults on some architectures
+- Reduces memory access latency
+
+**Example:**
+```c
+// Properly aligned:
+int *p = arena_alloc_raw(&arena, sizeof(int), 4);
+// p % 4 == 0 (address divisible by 4)
+
+// Misaligned (may cause performance penalty or crash):
+int *p = (int*)((char*)arena_alloc_raw(&arena, sizeof(int), 1) + 1);
+// p % 4 == 1 (not divisible by 4)
+```
+---
+
+_**Alignment Constants**_
+
+**Standard Alignments**
+```c
+typedef enum ArenaAlignment : uint32_t {
+    // Power-of-two alignments
+    ARENA_ALIGN_2B      = 2,
+    ARENA_ALIGN_4B      = 4,
+    ARENA_ALIGN_8B      = 8,
+    ARENA_ALIGN_16B     = 16,
+    ARENA_ALIGN_32B     = 32,
+    ARENA_ALIGN_64B     = 64,
+    ARENA_ALIGN_128B    = 128,
+    ARENA_ALIGN_256B    = 256,
+    ARENA_ALIGN_512B    = 512,
+    
+    // Default recommendation
+    ARENA_ALIGN_DEFAULT = ARENA_ALIGN_16B,
+    
+    // SIMD alignments
+    ARENA_ALIGN_SIMD_MMX       = 8,     // MMX (64-bit)
+    ARENA_ALIGN_SIMD_SSE       = 16,    // SSE (128-bit)
+    ARENA_ALIGN_SIMD_AVX       = 32,    // AVX (256-bit)
+    ARENA_ALIGN_SIMD_AVX512    = 512,   // AVX-512 (512-bit)
+    
+    // Cache line optimizations
+    ARENA_ALIGN_SIMD_CACHELINE = 64,    // x86/ARM cache line
+    ARENA_ALIGN_CACHELINE      = 64,    // Same as above
+} ArenaAlignment;
+```
+---
+
+**_Using Alignments_**
+
+**1. Basic Type Alignment**
+
+```c
+// Basic types with natural alignment
+char *c   = arena_alloc_raw(&arena, 100, ARENA_ALIGN_2B);     // 2-byte alignment
+short *s  = arena_alloc_raw(&arena, 100, ARENA_ALIGN_2B);     // 2-byte alignment  
+int *i    = arena_alloc_raw(&arena, 100, ARENA_ALIGN_4B);     // 4-byte alignment
+long *l   = arena_alloc_raw(&arena, 100, ARENA_ALIGN_8B);     // 8-byte alignment
+float *f  = arena_alloc_raw(&arena, 100, ARENA_ALIGN_4B);     // 4-byte alignment
+double *d = arena_alloc_raw(&arena, 100, ARENA_ALIGN_8B);     // 8-byte alignment
+
+// Using alignof() (C11/C++11)
+int *i2    = arena_alloc_raw(&arena, 100, alignof(int));      // Natural alignment
+double *d2 = arena_alloc_raw(&arena, 100, alignof(double));   // Natural alignment
+```
+
+**2. Structure Alignment**
+
+```c
+// Struct with mixed types
+typedef struct {
+    char a;      // 1 byte
+    int b;       // 4 bytes (needs 4-byte alignment)
+    double c;    // 8 bytes (needs 8-byte alignment)
+} MixedStruct;
+
+// Get struct's natural alignment
+MixedStruct *ms = arena_alloc_raw(&arena, sizeof(MixedStruct), alignof(MixedStruct));
+
+// Or specify manually (usually 8 for this struct)
+MixedStruct *ms2 = arena_alloc_raw(&arena, sizeof(MixedStruct), ARENA_ALIGN_8B);
+```
+
+**3. SIMD Alignment for Performance**
+
+```c
+// SSE operations require 16-byte alignment
+typedef float v4sf __attribute__((vector_size(16)));  // SSE vector
+v4sf *sse_data = arena_alloc_raw(&arena, 
+                                 sizeof(v4sf) * 100, 
+                                 ARENA_ALIGN_SIMD_SSE);  // Must be 16-byte aligned
+
+// AVX operations require 32-byte alignment  
+typedef double v4df __attribute__((vector_size(32)));  // AVX vector
+v4df *avx_data = arena_alloc_raw(&arena,
+                                sizeof(v4df) * 100,
+                                ARENA_ALIGN_SIMD_AVX);  // Must be 32-byte aligned
+
+// AVX-512 requires 64-byte alignment (or 512 for some operations)
+typedef float v16sf __attribute__((vector_size(64)));  // AVX-512 vector
+v16sf *avx512_data = arena_alloc_raw(&arena,
+                                     sizeof(v16sf) * 100,
+                                     ARENA_ALIGN_SIMD_AVX512);  // 64-byte alignment
+```
+---
+
+_**Alignment Enforcement Flag**_
+
+`ARENA_FLAG_ENFORCE_ALIGNMENT`
+
+When this flag is set, **all allocations are forced to cache line alignment (64 bytes)**, regardless of the alignment parameter.
+
+```c
+ArenaConfig config = {
+    .capacity = ARENA_CAPACITY_1MB,
+    .flags = ARENA_FLAG_ENFORCE_ALIGNMENT  // Force 64-byte alignment
+};
+
+Arena arena = arena_create_ex(config);
+
+// Even if you request 1-byte alignment:
+char *c = arena_alloc_raw(&arena, 10, 1);
+// Actually gets 64-byte alignment!
+
+// Check alignment:
+printf("Alignment: %zu\n", (uintptr_t)c % 64);  // Will print 0
+```
+
+**Use Cases:**
+
+- Multi-threaded applications (prevents false sharing)
+- Performance-critical code
+- When unsure about optimal alignment
+
+**Performance Impact:**
+
+- Prevents false sharing (major performance win in multi-threaded code)
+- Wastes memory (up to 63 bytes per allocation)
+- May reduce cache efficiency for small allocations
+
+**False Sharing Example:**
+```c
+// Without enforced alignment (BAD):
+typedef struct {
+    int counter1;  // Thread 1 writes here
+    int counter2;  // Thread 2 writes here  
+} Counters;
+
+Counters *c = arena_alloc_raw(&arena, sizeof(Counters), alignof(Counters));
+// Both counters likely share same cache line
+// Writing to counter1 invalidates cache line for thread 2
+
+// With enforced alignment (GOOD):
+ArenaConfig config = {.flags = ARENA_FLAG_ENFORCE_ALIGNMENT};
+Arena arena = arena_create_ex(config);
+
+Counters *c = arena_alloc_raw(&arena, sizeof(Counters), alignof(Counters));
+// Each counter gets its own cache line
+// No false sharing between threads
+```
+---
+
+**_Cache Line Alignment_**
+
+**Why 64 Bytes?**
+
+Modern CPU cache lines are typically 64 bytes:
+- x86 (Intel/AMD): 64 bytes
+- ARM: 32 or 64 bytes (usually 64 on newer)
+- PowerPC: 128 bytes (but Arena uses 64 for compatibility)
+
+**Benefits:**
+
+1. **Prevents false sharing** in multi-threaded code
+2. **Optimizes cache utilization**
+3. **Aligned memory accesses are faster**
+
+```c
+// Cache-aligned data structures
+typedef struct {
+    int data[16];                   // 64 bytes total
+    char padding[64 - sizeof(int) * 16];  // Explicit padding
+} CacheAlignedData;
+
+// Or use Arena's alignment:
+CacheAlignedData *d = arena_alloc_raw(&arena, 
+                                      sizeof(CacheAlignedData), 
+                                      ARENA_ALIGN_CACHELINE);
+```
+---
+
+_**Alignment in Practice**_
+
+**1. Game Development (SIMD Heavy)**
+
+```c
+// Game engine with SIMD optimizations
+typedef struct GameMemory {
+    Arena transform_arena;      // For matrix/vector math (SIMD aligned)
+    Arena physics_arena;        // For physics data (cache aligned)
+    Arena general_arena;        // For general data (default alignment)
+} GameMemory;
+
+void init_game_memory(GameMemory *mem) {
+    // Transform data needs SIMD alignment
+    mem->transform_arena = arena_create_ex((ArenaConfig){
+        .capacity = ARENA_CAPACITY_4MB,
+        .flags = ARENA_FLAG_ENFORCE_ALIGNMENT  // Force cache line
+    });
+    
+    // Physics data benefits from cache alignment
+    mem->physics_arena = arena_create_ex((ArenaConfig){
+        .capacity = ARENA_CAPACITY_16MB,
+        .flags = ARENA_FLAG_ENFORCE_ALIGNMENT
+    });
+    
+    // General data uses default alignment
+    mem->general_arena = arena_create(ARENA_CAPACITY_64MB);
+}
+
+// Allocate SIMD data
+typedef float Matrix4x4[4][4] __attribute__((aligned(16)));
+Matrix4x4 *matrices = arena_alloc_raw(&mem->transform_arena,
+                                      sizeof(Matrix4x4) * 1000,
+                                      ARENA_ALIGN_SIMD_SSE);
+```
+
+**2. Scientific Computing**
+
+```c
+// Matrix operations with AVX
+void matrix_multiply_avx(Arena *scratch, 
+                         const float *a, const float *b, 
+                         float *result, int n) {
+    // Temporary buffer for AVX operations
+    float *temp = arena_alloc_raw(scratch,
+                                  n * n * sizeof(float),
+                                  ARENA_ALIGN_SIMD_AVX);  // 32-byte alignment
+    
+    // AVX instructions require proper alignment
+    // _mm256_load_ps() will crash on unaligned addresses!
+}
+```
+
+**3. Multi-threaded Server**
+
+```c
+// Web server with per-connection counters
+typedef struct ConnectionStats {
+    uint64_t bytes_sent;
+    uint64_t bytes_received;
+    uint32_t request_count;
+    // ... other stats
+} ConnectionStats;
+
+ArenaConfig stats_config = {
+    .capacity = ARENA_CAPACITY_1MB,
+    .flags = ARENA_FLAG_ENFORCE_ALIGNMENT  // Prevent false sharing
+};
+
+Arena stats_arena = arena_create_ex(stats_config);
+
+// Each connection gets cache-aligned stats
+ConnectionStats *conn_stats = arena_alloc_array(&stats_arena, 
+                                                MAX_CONNECTIONS, 
+                                                ConnectionStats);
+
+// Now threads can update their stats without cache contention
+```
+---
+
+**_Alignment Macros and Functions_**
+
+**Helper Macros**
+
+```c
+// Calculate padding needed for alignment
+#define ALIGN_PADDING(ptr, alignment) \
+    ((alignment - ((uintptr_t)(ptr) & (alignment - 1))) & (alignment - 1))
+
+// Align pointer upward
+#define ALIGN_UP(ptr, alignment) \
+    ((void *)(((uintptr_t)(ptr) + (alignment - 1)) & ~(alignment - 1)))
+
+// Check if pointer is aligned
+#define IS_ALIGNED(ptr, alignment) \
+    (((uintptr_t)(ptr) & (alignment - 1)) == 0)
+```
+
+**Internal Alignment Functions**
+
+Arena uses these internal functions:
+
+```c
+// Check if value is power of two (required for alignment)
+_ARENA_FORCE_INLINE bool _arena_is_pow2(size_t value) {
+    return ((value > 0) && ((value & (value - 1)) == 0));
+}
+
+// Check if address is aligned
+_ARENA_FORCE_INLINE bool _arena_is_aligned_to(arena_size_t value, size_t alignment) {
+    return (alignment > 0) && ((value % alignment) == 0);
+}
+
+// Align address upward
+_ARENA_FORCE_INLINE arena_size_t _arena_align_up(arena_size_t value, size_t alignment) {
+    if (alignment == 0) return value;  // Prevents UB
+    return (_arena_sadd(value, alignment - 1, ARENA_U64_MAX)) & ~(alignment - 1);
+}
+```
+---
+
+_**Alignment and Memory Wastage**_
+
+**Understanding Wasted Bytes**
+
+When you allocate with alignment > 1, Arena may need to skip bytes to reach the next aligned address:
+
+```c
+// Example: Current offset = 61, request 8 bytes with 16-byte alignment
+// Memory layout:
+// [used][used][used][used][used][used][used][used][used][used][used][used][used]
+// Offset 61 ↑
+// Need 16-byte alignment → next multiple of 16 is 64
+// Skip bytes 61, 62, 63 (3 bytes wasted)
+// Start allocation at byte 64
+```
+
+**Tracking Wastage:**
+```c
+ArenaConfig config = {
+    .capacity = ARENA_CAPACITY_1MB,
+    .flags = ARENA_FLAG_DEBUG  // Track alignment wastage
+};
+
+Arena arena = arena_create_ex(config);
+
+// Make some allocations with different alignments
+arena_alloc_raw(&arena, 100, 4);   // Some wastage
+arena_alloc_raw(&arena, 100, 16);  // More wastage
+arena_alloc_raw(&arena, 100, 64);  // Most wastage
+
+printf("Total bytes lost to alignment: %llu\n", arena.debug.bytes_lost);
+```
+
+**Minimizing Alignment Waste**
+
+1. **Group allocations by alignment:**
+   ```c
+   // BAD: Mixed alignments cause more waste
+   arena_alloc_raw(&arena, 10, 1);
+   arena_alloc_raw(&arena, 100, 16);  // May need to skip many bytes
+   
+   // GOOD: Group by alignment
+   arena_alloc_raw(&arena, 100, 16);
+   arena_alloc_raw(&arena, 10, 1);    // Can fit in leftover space
+   ```
+
+2. **Use appropriate alignment:**
+   ```c
+   // BAD: Over-aligning small data
+   char name[32];
+   arena_alloc_raw(&arena, 32, 64);  // Wastes up to 63 bytes
+   
+   // GOOD: Use natural alignment
+   arena_alloc_raw(&arena, 32, 1);   // No waste for strings
+   ```
+
+3. **Consider structure packing:**
+   ```c
+   // BAD: Poorly packed structure
+   typedef struct {
+       char a;
+       double b;  // Needs 8-byte alignment
+       char c;
+   } BadStruct;  // Size = 24 bytes (50% waste!)
+   
+   // GOOD: Reorder fields
+   typedef struct {
+       double b;  // 8-byte aligned
+       char a;
+       char c;
+   } GoodStruct;  // Size = 16 bytes (25% waste)
+   ```
+---
+
+_**Platform-Specific Alignment**_
+
+**x86/x86-64**
+- Minimum alignment: 1 byte (but unaligned access is slow)
+- Recommended: 16 bytes for SSE, 32 for AVX, 64 for AVX-512
+- Cache line: 64 bytes
+
+**ARM (32-bit)**
+- Minimum alignment: 4 bytes for words
+- Unaligned access may cause faults
+- Recommended: 8 bytes for doubles
+
+**ARM64**
+- Minimum alignment: 8 bytes
+- Supports unaligned access but with performance penalty
+- Cache line: 64 bytes
+
+**PowerPC**
+- Minimum alignment: 4 bytes
+- Unaligned access causes alignment exceptions
+- Cache line: 128 bytes (but Arena uses 64 for compatibility)
+
+---
+
+_**Common Alignment Patterns**_
+
+**Pattern 1: SIMD Data Structures**
+
+```c
+// Structure-of-Arrays (SoA) for SIMD
+typedef struct ParticleSystem {
+    // Each array separately aligned for SIMD
+    float *position_x;    // SIMD aligned
+    float *position_y;    // SIMD aligned
+    float *velocity_x;    // SIMD aligned
+    float *velocity_y;    // SIMD aligned
+    float *mass;          // SIMD aligned
+    int count;
+} ParticleSystem;
+
+ParticleSystem ps_create(Arena *arena, int capacity) {
+    ParticleSystem ps = {0};
+    ps.count = capacity;
+    
+    // Allocate with SIMD alignment
+    ps.position_x = arena_alloc_raw(arena, capacity * sizeof(float), ARENA_ALIGN_SIMD_SSE);
+    ps.position_y = arena_alloc_raw(arena, capacity * sizeof(float), ARENA_ALIGN_SIMD_SSE);
+    ps.velocity_x = arena_alloc_raw(arena, capacity * sizeof(float), ARENA_ALIGN_SIMD_SSE);
+    ps.velocity_y = arena_alloc_raw(arena, capacity * sizeof(float), ARENA_ALIGN_SIMD_SSE);
+    ps.mass = arena_alloc_raw(arena, capacity * sizeof(float), ARENA_ALIGN_SIMD_SSE);
+    
+    return ps;
+}
+```
+
+**Pattern 2: Thread-Local Storage**
+
+```c
+// Per-thread data aligned to prevent false sharing
+typedef struct ThreadData {
+    int thread_id;
+    uint64_t local_counter;
+    void *local_buffer;
+    // ... other thread-local data
+} ThreadData;
+
+ArenaConfig thread_config = {
+    .capacity = ARENA_CAPACITY_64KB,
+    .flags = ARENA_FLAG_ENFORCE_ALIGNMENT  // Each thread gets own cache line
+};
+
+// Create per-thread arenas
+Arena thread_arenas[MAX_THREADS];
+for (int i = 0; i < MAX_THREADS; i++) {
+    thread_arenas[i] = arena_create_ex(thread_config);
+    ThreadData *td = arena_alloc_struct(&thread_arenas[i], ThreadData);
+    td->thread_id = i;
+}
+```
+
+**Pattern 3: Memory Pools with Different Alignments**
+
+```c
+typedef struct MemoryPool {
+    Arena small_pool;    // 8-byte alignment
+    Arena medium_pool;   // 16-byte alignment  
+    Arena large_pool;    // 64-byte alignment
+} MemoryPool;
+
+MemoryPool pool_create() {
+    MemoryPool pool = {0};
+    
+    pool.small_pool = arena_create_ex((ArenaConfig){
+        .capacity = ARENA_CAPACITY_64KB,
+        .max_capacity = ARENA_CAPACITY_1MB
+        // Default alignment (no flag)
+    });
+    
+    pool.medium_pool = arena_create_ex((ArenaConfig){
+        .capacity = ARENA_CAPACITY_256KB,
+        .max_capacity = ARENA_CAPACITY_4MB,
+        .flags = ARENA_FLAG_ENFORCE_ALIGNMENT  // Force 64-byte
+    });
+    
+    pool.large_pool = arena_create_ex((ArenaConfig){
+        .capacity = ARENA_CAPACITY_1MB,
+        .max_capacity = ARENA_CAPACITY_16MB,
+        .flags = ARENA_FLAG_ENFORCE_ALIGNMENT  // Force 64-byte
+    });
+    
+    return pool;
+}
+
+void *pool_alloc(MemoryPool *pool, size_t size) {
+    if (size <= 64) {
+        return arena_alloc_raw(&pool->small_pool, size, 8);
+    } else if (size <= 4096) {
+        return arena_alloc_raw(&pool->medium_pool, size, 16);
+    } else {
+        return arena_alloc_raw(&pool->large_pool, size, 64);
+    }
+}
+```
+---
+
+_**Debugging Alignment Issues**_
+
+**Common Problems and Solutions**
+
+1. **Segmentation Faults with SIMD:**
+   ```c
+   // CRASH: Unaligned access with SSE
+   float *data = arena_alloc_raw(&arena, 100 * sizeof(float), 1);
+   __m128 vec = _mm_load_ps(data);  // CRASH if data not 16-byte aligned
+   
+   // FIX: Use proper alignment
+   float *data = arena_alloc_raw(&arena, 100 * sizeof(float), ARENA_ALIGN_SIMD_SSE);
+   __m128 vec = _mm_load_ps(data);  // OK - properly aligned
+   ```
+
+2. **Performance Issues from False Sharing:**
+   ```c
+   // SLOW: Counters share cache line
+   typedef struct {
+       int counter_a;  // Thread 1
+       int counter_b;  // Thread 2
+   } Counters;
+   
+   // FIX: Align to cache line
+   typedef struct {
+       alignas(64) int counter_a;  // Thread 1
+       alignas(64) int counter_b;  // Thread 2  
+   } AlignedCounters;
+   
+   // Or use Arena's enforcement flag
+   ArenaConfig config = {.flags = ARENA_FLAG_ENFORCE_ALIGNMENT};
+   ```
+
+3. **Excessive Memory Waste:**
+   ```c
+   // WASTEFUL: Many small allocations with large alignment
+   for (int i = 0; i < 1000; i++) {
+       char *name = arena_alloc_raw(&arena, 32, 64);  // 64-byte alignment
+       // Wastes ~32 bytes per allocation
+   }
+   
+   // BETTER: Batch allocations
+   char *all_names = arena_alloc_raw(&arena, 1000 * 32, 1);
+   for (int i = 0; i < 1000; i++) {
+       char *name = &all_names[i * 32];
+   }
+   ```
+
+**Debug Tools**
+
+1. **Alignment Validation:**
+   ```c
+   void validate_alignment(void *ptr, size_t alignment, const char *name) {
+       if (((uintptr_t)ptr & (alignment - 1)) != 0) {
+           fprintf(stderr, "ERROR: %s not %zu-byte aligned! Address: %p\n",
+                   name, alignment, ptr);
+       }
+   }
+   
+   float *data = arena_alloc_raw(&arena, 100 * sizeof(float), 16);
+   validate_alignment(data, 16, "SIMD data");
+   ```
+
+2. **Memory Layout Visualization:**
+   ```c
+   void visualize_memory(Arena *arena) {
+       printf("Arena memory layout:\n");
+       for (ArenaChunk *chunk = arena->head_chunk; chunk; chunk = chunk->next) {
+           printf("Chunk %p: capacity=%llu, offset=%llu\n",
+                  chunk, chunk->capacity, chunk->offset);
+           
+           // Show alignment gaps
+           uint8_t *base = chunk->base;
+           for (arena_size_t i = 0; i < chunk->offset; i++) {
+               if (i % 64 == 0) printf("\n[%04llx] ", i);
+               printf("%02x ", base[i]);
+           }
+           printf("\n");
+       }
+   }
+   ```
+
+_**Best Practices Summary**_
+
+1. **Use `alignof()`** for natural type alignment
+2. **Use SIMD alignments** (16, 32, 64) for vector operations
+3. **Enable `ARENA_FLAG_ENFORCE_ALIGNMENT`** for multi-threaded code
+4. **Group allocations** by alignment to minimize waste
+5. **Monitor alignment waste** with `ARENA_FLAG_DEBUG`
+6. **Consider cache lines** (64 bytes) for performance-critical data
+7. **Validate alignments** in debug builds
+8. **Use appropriate alignment** - don't over-align unnecessarily
+
+_**Complete Example**_
+
+```c
+#include <stdio.h>
+#include <immintrin.h>  // For SIMD intrinsics
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+int main() {
+    // Create arenas with different alignment strategies
+    ArenaConfig simd_config = {
+        .capacity = ARENA_CAPACITY_1MB,
+        .max_capacity = ARENA_CAPACITY_16MB,
+        .flags = ARENA_FLAG_ENFORCE_ALIGNMENT  // Force cache line
+    };
+    
+    ArenaConfig general_config = {
+        .capacity = ARENA_CAPACITY_4MB,
+        .max_capacity = ARENA_CAPACITY_64MB
+        // Default alignment
+    };
+    
+    Arena simd_arena = arena_create_ex(simd_config);
+    Arena general_arena = arena_create_ex(general_config);
+    
+    // SIMD data (properly aligned)
+    float *vector_data = arena_alloc_raw(&simd_arena, 
+                                         1024 * sizeof(float), 
+                                         ARENA_ALIGN_SIMD_AVX);
+    
+    // Use AVX instructions (require 32-byte alignment)
+    __m256 a = _mm256_load_ps(vector_data);      // Safe - properly aligned
+    __m256 b = _mm256_load_ps(vector_data + 8);  // Safe - properly aligned
+    
+    // General data
+    char *strings = arena_alloc_raw(&general_arena, 4096, 1);  // No alignment needed
+    int *numbers = arena_alloc_raw(&general_arena, 1000 * sizeof(int), alignof(int));
+    
+    // Multi-threaded data (cache line aligned)
+    typedef struct {
+        alignas(64) long counter;
+        char padding[64 - sizeof(long)];  // Explicit padding
+    } ThreadCounter;
+    
+    ThreadCounter *counters = arena_alloc_array(&simd_arena, 
+                                               8,  // One per CPU core
+                                               ThreadCounter);
+    
+    // Verify alignments
+    printf("Vector data alignment: %s\n", 
+           ((uintptr_t)vector_data % 32 == 0) ? "OK" : "BAD");
+    printf("Counters alignment: %s\n",
+           ((uintptr_t)counters % 64 == 0) ? "OK" : "BAD");
+    
+    // Clean up
+    arena_destroy(&simd_arena);
+    arena_destroy(&general_arena);
+    
+    return 0;
+}
+```
 
