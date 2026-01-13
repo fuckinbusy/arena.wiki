@@ -352,9 +352,186 @@ int main() {
 | Reset all       | arena_reset(&a);                                        |
 | Destroy         | arena_destroy(&a);                                      |
 
-# Simple examples
+# _**Simple examples**_
 
-# Common patterns
+**Basic Allocation Example**
+```C
+#include <stdio.h>
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+int main() {
+    // Create a 64KB arena (default growth: fixed)
+    Arena arena = arena_create(ARENA_CAPACITY_64KB);
+    
+    // Allocate an integer array
+    int *numbers = (int*)arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
+    
+    // Allocate a structure
+    typedef struct {
+        float x, y, z;
+        int id;
+    } Point;
+    
+    Point *point = arena_alloc_struct(&arena, Point);
+    point->x = 1.0f;
+    point->y = 2.0f;
+    point->z = 3.0f;
+    point->id = 42;
+    
+    // Clean up
+    arena_destroy(&arena);
+    return 0;
+}
+```
+String Operations Example
+```C
+#include <stdio.h>
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+int main() {
+    Arena arena = arena_create(ARENA_CAPACITY_8KB);
+    
+    // Allocate and build a string
+    char *greeting = (char*)arena_alloc_raw(&arena, 50, alignof(char));
+    snprintf(greeting, 50, "Hello, %s!", "World");
+    
+    // Using arena_strdup (custom implementation)
+    char *copy = arena_strdup(&arena, greeting);
+    
+    // Allocate multiple strings
+    char *strings[3];
+    strings[0] = arena_strdup(&arena, "First");
+    strings[1] = arena_strdup(&arena, "Second");
+    strings[2] = arena_strdup(&arena, "Third");
+    
+    for (int i = 0; i < 3; i++) {
+        printf("%s\n", strings[i]);
+    }
+    
+    arena_destroy(&arena);
+    return 0;
+}
+```
+**Array of Structures Example**
+```C
+#include <stdio.h>
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+typedef struct {
+    char name[32];
+    int age;
+    float score;
+} Student;
+
+int main() {
+    Arena arena = arena_create(ARENA_CAPACITY_1MB);
+    
+    // Allocate array of 100 students
+    Student *class = arena_alloc_array(&arena, 100, Student);
+    
+    // Initialize some students
+    for (int i = 0; i < 10; i++) {
+        snprintf(class[i].name, 32, "Student%d", i + 1);
+        class[i].age = 18 + (i % 5);
+        class[i].score = 75.0f + (i * 2.5f);
+    }
+    
+    // Print first few students
+    for (int i = 0; i < 3; i++) {
+        printf("%s: Age %d, Score %.1f\n", 
+               class[i].name, class[i].age, class[i].score);
+    }
+    
+    arena_destroy(&arena);
+    return 0;
+}
+```
+**Memory Reuse with Reset Example**
+```C
+#include <stdio.h>
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+void process_frame(Arena *scratch, int frame_number) {
+    // Allocate temporary data for this frame
+    float *temperatures = arena_alloc_array(scratch, 1000, float);
+    int *indices = arena_alloc_array(scratch, 500, int);
+    
+    // Simulate some processing
+    for (int i = 0; i < 500; i++) {
+        indices[i] = i * frame_number;
+        temperatures[i] = indices[i] * 0.5f;
+    }
+    
+    printf("Frame %d processed\n", frame_number);
+}
+
+int main() {
+    // Create a scratch arena for temporary data
+    Arena scratch = arena_create(ARENA_CAPACITY_2MB);
+    
+    // Process multiple frames, reusing the same memory
+    for (int frame = 0; frame < 10; frame++) {
+        process_frame(&scratch, frame);
+        arena_reset(&scratch); // Reset for next frame
+    }
+    
+    arena_destroy(&scratch);
+    return 0;
+}
+```
+**Mark and Restore Example**
+```C
+#include <stdio.h>
+#define ARENA_IMPLEMENTATION
+#include "arena.h"
+
+int main() {
+    Arena arena = arena_create(ARENA_CAPACITY_1MB);
+    
+    // Mark starting point
+    ArenaMark start = arena_mark(&arena);
+    
+    // Allocate some persistent data
+    int *global_data = arena_alloc_array(&arena, 10, int);
+    for (int i = 0; i < 10; i++) {
+        global_data[i] = i * 10;
+    }
+    
+    // Mark before temporary operation
+    ArenaMark temp_mark = arena_mark(&arena);
+    
+    // Allocate temporary data
+    char *temp_buffer = arena_alloc_raw(&arena, 1024, alignof(char));
+    snprintf(temp_buffer, 1024, "Temporary data");
+    
+    printf("Before restore: %s\n", temp_buffer);
+    
+    // Restore to temp_mark (free temporary data)
+    arena_restore(&arena, temp_mark, true);
+    
+    // temp_buffer is now invalid, but global_data is still valid
+    printf("Global data[5] = %d\n", global_data[5]);
+    
+    // Allocate different temporary data
+    float *new_temp = arena_alloc_array(&arena, 20, float);
+    
+    // Finally restore to beginning
+    arena_restore(&arena, start, false);
+    
+    arena_destroy(&arena);
+    return 0;
+}
+```
+**Zero-Initialized Allocation Example**
+```C
+
+
+
+# _**Common patterns**_
 
 
 
