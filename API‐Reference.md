@@ -361,10 +361,6 @@ Creates a new arena with default settings.
 **Returns:**
 
 ``` Arena ```: Initialized  arena instance
-```C
-// Create a 1MB arena with default settings
-Arena arena = arena_create(ARENA_CAPACITY_1MB);
-```
 
 ---
 
@@ -394,15 +390,6 @@ Creates an arena configuration structure.
 **Returns**:
 
 ``` ArenaConfig ```: Configuration structure
-```C
-ArenaConfig config = arena_config_create(
-    ARENA_CAPACITY_8KB,
-    ARENA_CAPACITY_64MB,
-    ARENA_GROWTH_CONTRACT_REALLOC,
-    ARENA_GROWTH_FACTOR_REALLOC_2X,
-    ARENA_FLAG_ENFORCE_ALIGNMENT
-);
-```
 ---
 
 **```arena_destroy()```**
@@ -445,10 +432,6 @@ Allocates raw, uninitialized memory from the arena.
 
 ``` void* ```: Pointer to allocated memory, or ``` NULL ``` on failure
 
-```C
-// Allocate 100 integers with proper alignment
-int *numbers = (int*)arena_alloc_raw(&arena, 100 * sizeof(int), alignof(int));
-```
 
 ---
 
@@ -474,10 +457,6 @@ Allocates memory and returns metadata in an ``` ArenaMemory ``` structure.
 
 ``` ArenaMemory ```: Structure containing allocation metadata
 
-```C
-ArenaMemory mem = arena_alloc(&arena, sizeof(Matrix4x4), 16);
-Matrix4x4 *matrix = (Matrix4x4*)mem.data;
-```
 
 ---
 
@@ -504,15 +483,6 @@ Allocates and zero-initializes memory.
 
 ``` void* ```: Pointer to zero-initialized memory
 
-```C
-// Allocate and zero an array
-float *zeroed_floats = (float*)arena_alloc_zero_raw(
-    &arena, 
-    1000 * sizeof(float), 
-    alignof(float)
-);
-```
-
 ---
 
 **```arena_alloc_zero()```**
@@ -534,10 +504,6 @@ Same as ``` arena_alloc() ```
 
 ``` ArenaMemory ```: Structure containing allocation metadata
 
-```C
-ArenaMemory mem = arena_alloc_zero(&arena, sizeof(ComplexStruct), 16);
-ComplexStruct *data = (ComplexStruct*)mem.data; // All zeros
-```
 
 ---
 
@@ -560,10 +526,7 @@ Resets arena to initial state without freeing memory.
 ``` bool ```: ``` true ``` on success, ``` false ``` on failure
 
 Note: Invalidates all previous allocations
-```C
-// Reuse arena for new data
-arena_reset(&scratch_arena);
-```
+
 ---
 
 
@@ -586,12 +549,6 @@ Manually grows the arena to accommodate more memory.
 
 ``` bool ```: ``` true ``` if growth successful, ``` false ``` otherwise
 
-```C
-// Double the arena size
-if (!arena_grow(&arena, arena.reserved * 2)) {
-    printf("Failed to grow arena\n");
-}
-```
 ---
 
 
@@ -610,11 +567,6 @@ Returns:
 
 ``` ArenaMark ```: Mark structure for later restoration
 
-```C
-ArenaMark start = arena_mark(&arena);
-// ... allocations
-arena_restore(&arena, start, false); // Roll back
-```
 ---
 
 
@@ -640,13 +592,6 @@ Restores arena to a previously marked position.
 
 ```bool```: ```true``` on success, ```false``` on failure
 
-```C
-ArenaMark mark = arena_mark(&arena);
-// Allocate temporary data
-char *temp = arena_alloc_raw(&arena, 1024, alignof(char));
-// Restore to mark (free temp memory)
-arena_restore(&arena, mark, true);
-```
 ---
 
 
@@ -669,11 +614,6 @@ Resolves an ```ArenaMemory``` structure to a valid pointer after arena growth.
 
 ```void*```: Valid pointer to the memory, or ```NULL``` if invalid
 
-```C
-ArenaMemory mem = arena_alloc(&arena, sizeof(Data), 8);
-// ... arena grows
-Data *data = (Data*)arena_memory_resolve(&arena, &mem);
-```
 
 ---
 __**Utility Functions**__
