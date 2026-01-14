@@ -101,7 +101,8 @@ typedef struct ArenaMark {
 * ```epoch```: Arena epoch when mark was created
 * ```Purpose```: Used with arena_mark() and arena_restore() for temporary allocations.
 
-**Purpose**: Used with ```arena_mark()``` and ```arena_restore()``` for temporary allocations.
+Purpose: Used with ```arena_mark()``` and ```arena_restore()``` for temporary allocations.
+
 ---
 
 ```ArenaConfig```
@@ -274,52 +275,6 @@ typedef uintptr_t arena_ptr_t;
 Purpose: Used internally for safe pointer arithmetic.
 
 ---
-
-_**Platform Configuration**_
-
-Platform Detection Macros
-```C
-#define _ARENA_PLATFORM_LIBC  0x0
-#define _ARENA_PLATFORM_WIN32 0x2
-#define _ARENA_PLATFORM_WIN64 0x4
-#define _ARENA_PLATFORM_UNIX  0x8
-
-// Automatically detected unless manually defined
-#ifndef ARENA_PLATFORM
-    #if defined(_WIN32)
-        #define ARENA_PLATFORM _ARENA_PLATFORM_WIN32
-    #elif defined(_WIN64)
-        #define ARENA_PLATFORM _ARENA_PLATFORM_WIN64
-    #elif defined(__unix__) || defined(__linux__)
-        #define ARENA_PLATFORM _ARENA_PLATFORM_UNIX
-    #else
-        #define ARENA_PLATFORM _ARENA_PLATFORM_LIBC
-    #endif
-#endif
-```
-
-**Values**:
-
-* _ARENA_PLATFORM_WIN32: 32-bit Windows
-* _ARENA_PLATFORM_WIN64: 64-bit Windows
-* _ARENA_PLATFORM_UNIX: Unix/Linux systems
-* _ARENA_PLATFORM_LIBC: Fallback using standard C library
-
----
-
-_**Memory Allocation Types**_
-
-**Allocation Type Constants**
-``C
-#define ARENA_ALLOC_TYPE_SMALL 0x0  // Heap allocation (malloc/free)
-#define ARENA_ALLOC_TYPE_BIG   0x1  // Page allocation (mmap/VirtualAlloc)
-```
-Determination: Based on ```ARENA_PAGE_ALIGN_THRESHOLD``` (default 8192 bytes)
-
-* Smaller than threshold: ```ARENA_ALLOC_TYPE_SMALL``` (malloc)
-* Larger than threshold: ```ARENA_ALLOC_TYPE_BIG``` (platform-specific)
-
----
 _**Structure Relationships**_
 
 ```C
@@ -363,11 +318,10 @@ _**Size and Alignment Information**_
 
 ---
 
-# _**Complete function list**_
+# __**Complete function list**__
 
 _**Arena Creation and Destruction**_
 
----
 
 **```arena_create_ex() ```**
 ```C
@@ -470,7 +424,6 @@ Destroys an arena and frees all associated memory.
 
 _**Memory Allocation Functions**_
 
----
 
 **```arena_alloc_raw()```**
 ```C
@@ -590,7 +543,6 @@ ComplexStruct *data = (ComplexStruct*)mem.data; // All zeros
 
 _**Arena Management Functions**_
 
----
 
 ```arena_reset()```
 
@@ -724,9 +676,7 @@ Data *data = (Data*)arena_memory_resolve(&arena, &mem);
 ```
 
 ---
-_**Utility Functions**_
-
----
+__**Utility Functions**__
 
 **```arena_memcpy()```**
 
@@ -751,10 +701,6 @@ Optimized memory copy function.
 
 Note: Only available if ```ARENA_USE_STD_STRING``` is not defined.
 
-```C
-char *dest = arena_alloc_raw(&arena, 100, alignof(char));
-arena_memcpy(dest, source_string, 100);
-```
 ---
 
 
@@ -781,10 +727,7 @@ Optimized memory set function.
 
 Note: Only available if ```ARENA_USE_STD_STRING``` is not defined
 
-```C
-int *array = arena_alloc_array(&arena, 100, int);
-arena_memset(array, 0, 100 * sizeof(int));
-```
+
 ---
 
 
@@ -809,9 +752,7 @@ Duplicates a string using arena memory.
 
 Note: Only available if ```ARENA_USE_STD_STRING``` is not defined.
 
-```C
-char *copy = arena_strdup(&arena, "Hello, World!");
-```
+
 
 ---
 
@@ -832,9 +773,7 @@ Calculates string length.
 
 Note: Only available if ```ARENA_USE_STD_STRING``` is not defined
 
-```C
-size_t len = arena_strlen("Hello");
-```
+
 
 ---
 
@@ -855,9 +794,6 @@ Fast string length calculation using word-sized operations.
 
 Note: Optimized version of ```arena_strlen()```
 
-```C
-size_t len = arena_strlen_fast(long_string);
-```
 ---
 
 _**Helper Functions**_
@@ -877,9 +813,7 @@ Converts capacity value to human-readable string.
 **Returns**:
 
 ```const char*```: Human-readable string (e.g., "1MB", "4KB")
-```C
-printf("Arena capacity: %s\n", arena_capacity_str(arena.reserved));
-```
+
 
 ---
 
@@ -894,9 +828,7 @@ Returns:
 
 ```const char*```: Platform name ("WIN32", "WIN64", "UNIX", "LIBC", "UNKNOWN")
 
-```C
-printf("Platform: %s\n", arena_platform_str());
-```
+
 ---
 
 
@@ -915,13 +847,6 @@ Absolute value function.
 
 ```long long```: Absolute value
 
-```C
-long long abs_val = arena_abs(-42); // Returns 42
-```
-
-```C
-long long abs_val = arena_abs(-42); // Returns 42
-```
 ---
 
 _**Helper Macros for Common Operations**_
@@ -941,20 +866,8 @@ _**Helper Macros for Common Operations**_
 #define arena_alloc_array_zero(pArena, size, type) \
     ((size) == 0 ? NULL : (type*)arena_alloc_zero((pArena), sizeof(type)*(size), alignof(type)))
 ```
-Example:
-```C
-// Allocate single struct
-Player *player = arena_alloc_struct(&arena, Player);
+---
 
-// Allocate array of 100 structs
-Enemy *enemies = arena_alloc_array(&arena, 100, Enemy);
-
-// Allocate and zero single struct
-Settings *settings = arena_alloc_struct_zero(&arena, Settings);
-
-// Allocate and zero array
-float *zeros = arena_alloc_array_zero(&arena, 1000, float);
-```
 _**Function Categories Quick Reference**_
 
 | Category | Functions |
@@ -972,37 +885,13 @@ _**Function Availability**_
 
 | Function | Available When |
 |:--------|:------------|
-| Standard memory functions | When ```ARENA_USE_STD_STRING``` is not defined |
+| Standard memory functions | When ```ARENA_USE_STD_STRING``` is defined |
 | ```arena_strdup``` | When ```ARENA_USE_STD_STRING``` is not defined |
 | ```arena_strlen``` |  When ```ARENA_USE_STD_STRING``` is not defined |
 | ```arena_strlen_fast``` | When ```ARENA_USE_STD_STRING``` is not defined |
 | All other functions | Always available |
 
-_**Error Handling**_
-
-Functions that can fail return:
-```NULL``` for pointer-returning functions
-```ARENA_EMPTY``` for ```arena_create_ex()```
-```false``` for boolean-returning functions
-Check ```arena->error``` after failure:
-```C
-void *ptr = arena_alloc_raw(&arena, size, alignment);
-if (!ptr) {
-    switch (arena.error) {
-        case ARENA_ERROR_OOM:
-            printf("Out of memory\n");
-            break;
-        case ARENA_ERROR_INVALID_ALIGNMENT:
-            printf("Invalid alignment (must be power of 2)\n");
-            break;
-        case ARENA_ERROR_NONE:
-        default:
-            printf("Unknown error\n");
-            break;
-    }
-}
-```
-
+---
 
 # Type definitions
 
@@ -1065,15 +954,15 @@ typedef enum ArenaGrowthContract : uint32_t {
 
 **Values:**
 
-- **`ARENA_GROWTH_CONTRACT_FIXED` (0)**: Arena has fixed size. Allocation fails when full.
+- **`ARENA_GROWTH_CONTRACT_FIXED`**: Arena has fixed size. Allocation fails when full.
   - Best for: Known maximum size, embedded systems, safety-critical applications
   - Performance: Fastest, no allocation overhead after creation
   
-- **`ARENA_GROWTH_CONTRACT_REALLOC` (2)**: Single chunk grows via `realloc()`.
+- **`ARENA_GROWTH_CONTRACT_REALLOC`**: Single chunk grows via `realloc()`.
   - Best for: Simple growth patterns, when contiguous memory is important
   - Performance: Medium, may copy memory when growing
   
-- **`ARENA_GROWTH_CONTRACT_CHUNKY` (4)**: Adds new chunks when needed.
+- **`ARENA_GROWTH_CONTRACT_CHUNKY`**: Adds new chunks when needed.
   - Best for: Large allocations, unpredictable growth patterns
   - Performance: Fast growth, but allocations may be non-contiguous
 
@@ -1162,42 +1051,6 @@ typedef enum ArenaAlignment : uint32_t {
 } ArenaAlignment;
 ```
 
-**Usage Guidelines:**
-
-1. **Basic Types:**
-   ```c
-   char *str = arena_alloc_raw(&arena, 100, ARENA_ALIGN_2B);
-   int *nums = arena_alloc_raw(&arena, 100 * sizeof(int), ARENA_ALIGN_4B);
-   double *vals = arena_alloc_raw(&arena, 100 * sizeof(double), ARENA_ALIGN_8B);
-   ```
-
-2. **SIMD Operations:**
-   ```c
-   // For SSE instructions
-   float *sse_data = arena_alloc_raw(&arena, 1024, ARENA_ALIGN_SIMD_SSE);
-   
-   // For AVX instructions  
-   double *avx_data = arena_alloc_raw(&arena, 1024, ARENA_ALIGN_SIMD_AVX);
-   ```
-
-3. **Cache Optimization:**
-   ```c
-   // Align to cache line to prevent false sharing
-   int *shared_data = arena_alloc_raw(&arena, sizeof(int) * 100, 
-                                      ARENA_ALIGN_CACHELINE);
-   ```
-
-4. **Using `alignof()` (C11/C++11):**
-   ```c
-   typedef struct {
-       double x, y, z;
-       int id;
-   } Vec3;
-   
-   // Get natural alignment of type
-   Vec3 *vec = arena_alloc_raw(&arena, sizeof(Vec3), alignof(Vec3));
-   ```
-
 **Default Alignment:** `ARENA_ALIGN_DEFAULT` (16 bytes) is recommended for most use cases as it provides good performance for both general and SIMD operations.
 
 ---
@@ -1244,19 +1097,6 @@ typedef enum ArenaFlag {
    - **Behavior:** Invalidates all previous allocations after growth
    - **Warning:** Use with caution - can cause use-after-free if not expected
 
-**Combining Flags:**
-```c
-// Common combinations
-ArenaFlag dev_flags = ARENA_FLAG_FILLZEROES | ARENA_FLAG_DEBUG;
-ArenaFlag perf_flags = ARENA_FLAG_ENFORCE_ALIGNMENT;
-ArenaFlag safe_flags = ARENA_FLAG_FILLZEROES | ARENA_FLAG_ENFORCE_ALIGNMENT;
-
-// Creating arena with combined flags
-Arena arena = arena_create_ex((ArenaConfig){
-    .capacity = ARENA_CAPACITY_1MB,
-    .flags = ARENA_FLAG_FILLZEROES | ARENA_FLAG_DEBUG
-});
-```
 
 ---
 
@@ -1272,120 +1112,8 @@ typedef enum ArenaError {
 } ArenaError;
 ```
 
-**Error Handling Pattern:**
-```c
-Arena arena = arena_create(ARENA_CAPACITY_1MB);
-
-// Attempt allocation
-void *ptr = arena_alloc_raw(&arena, size, alignment);
-
-if (!ptr) {
-    // Check error type
-    switch (arena.error) {
-        case ARENA_ERROR_OOM:
-            fprintf(stderr, "Out of memory! Requested: %llu, Available: %llu\n",
-                    size, arena.reserved);
-            // Handle OOM: grow arena, free resources, or exit
-            break;
-            
-        case ARENA_ERROR_INVALID_ALIGNMENT:
-            fprintf(stderr, "Invalid alignment: %zu (must be power of 2)\n",
-                    alignment);
-            // Fix alignment or use different value
-            alignment = 1 << (sizeof(alignment) * 8 - __builtin_clz(alignment));
-            break;
-            
-        case ARENA_ERROR_NONE:
-            // Should not happen - NULL ptr but no error
-            fprintf(stderr, "Unknown allocation failure\n");
-            break;
-    }
-}
-
-// Clear error after handling
-arena.error = ARENA_ERROR_NONE;
-```
-
-**Common Error Scenarios:**
-
-1. **Out of Memory (OOM):**
-   ```c
-   // Fixed arena is full
-   Arena fixed = arena_create(ARENA_CAPACITY_64KB);
-   void *large = arena_alloc_raw(&fixed, ARENA_CAPACITY_128KB, 8);
-   // large == NULL, arena.error == ARENA_ERROR_OOM
-   ```
-
-2. **Invalid Alignment:**
-   ```c
-   // Alignment must be power of 2
-   void *ptr = arena_alloc_raw(&arena, 100, 3);  // 3 is not power of 2
-   // ptr == NULL, arena.error == ARENA_ERROR_INVALID_ALIGNMENT
-   ```
-
-3. **Success Case:**
-   ```c
-   void *ptr = arena_alloc_raw(&arena, 100, 8);  // Valid alignment
-   if (ptr) {
-       // Success - arena.error remains ARENA_ERROR_NONE
-   }
-   ```
 
 **Error Propagation:** The error state persists until explicitly cleared or until the next successful operation that would set it.
-
----
-
-_**Structure Type Definitions**_
-
- `Arena`
-Main arena type - see [Complete Data Structures List](#complete-data-structures-list) for details.
-
-`ArenaConfig`
-Configuration structure - see [Complete Data Structures List](#complete-data-structures-list) for details.
-
- `ArenaMemory`
-Allocation metadata structure - see [Complete Data Structures List](#complete-data-structures-list) for details.
-
- `ArenaMark`
-Bookmark structure - see [Complete Data Structures List](#complete-data-structures-list) for details.
-
- `ArenaChunk`
-Memory chunk structure - see [Complete Data Structures List](#complete-data-structures-list) for details.
-
-`ArenaDebugInfo`
-Debug information structure - see [Complete Data Structures List](#complete-data-structures-list) for details.
-
----
-
-_**Platform-Specific Types**_
-
-**Platform Identifier**
-
-```c
-#define _ARENA_PLATFORM_LIBC  0x0  // Standard C library fallback
-#define _ARENA_PLATFORM_WIN32 0x2  // 32-bit Windows
-#define _ARENA_PLATFORM_WIN64 0x4  // 64-bit Windows  
-#define _ARENA_PLATFORM_UNIX  0x8  // Unix/Linux systems
-```
-
-**Automatic Detection:** The `ARENA_PLATFORM` macro is automatically defined based on compiler definitions:
-
-- `_WIN32` → `_ARENA_PLATFORM_WIN32`
-- `_WIN64` → `_ARENA_PLATFORM_WIN64`
-- `__unix__` or `__linux__` → `_ARENA_PLATFORM_UNIX`
-- Otherwise → `_ARENA_PLATFORM_LIBC`
-
-**Manual Override:** You can define `ARENA_PLATFORM` before including `arena.h` to force a specific platform.
-
-**Allocation Type**
-```c
-#define ARENA_ALLOC_TYPE_SMALL 0x0  // Heap allocation (malloc/free)
-#define ARENA_ALLOC_TYPE_BIG   0x1  // Page allocation (mmap/VirtualAlloc)
-```
-
-**Determination:** Based on size threshold (`ARENA_PAGE_ALIGN_THRESHOLD`, default 8192 bytes):
-- Smaller allocations: Use `malloc()`/`free()` (`ARENA_ALLOC_TYPE_SMALL`)
-- Larger allocations: Use platform-specific page allocation (`ARENA_ALLOC_TYPE_BIG`)
 
 ---
 
@@ -1415,29 +1143,6 @@ _**Helper Type Macros**_
 
 ---
 
-_**String Conversion Functions**_
-
-`arena_capacity_str()`
-```c
-static inline const char *arena_capacity_str(size_t capacity);
-```
-
-**Description:** Converts a capacity value to a human-readable string.
-
-**Supported Values:** All `ARENA_CAPACITY_*` macros plus "Custom" for other values.
-
- `arena_platform_str()`
-```c
-static inline const char *arena_platform_str();
-```
-
-**Description:** Returns the current platform as a string.
-
-**Possible Returns:** "WIN32", "WIN64", "UNIX", "LIBC", or "UNKNOWN".
-
-
----
-
 _**Type Summary Table**_
 
 | Type | Base Type | Purpose | Common Values |
@@ -1454,11 +1159,10 @@ This comprehensive type documentation covers all type definitions in the Arena l
 
 --- 
 
-# Macros and constants
+# Constants
 
 _**Arena Capacity Constants**_
 
-**Standard Capacity Macros**
 Predefined capacity values for easy arena sizing.
 
 ```c
@@ -1495,19 +1199,6 @@ Predefined capacity values for easy arena sizing.
 #define ARENA_CAPACITY_MIN     ARENA_CAPACITY_512B // Minimum allowed capacity
 ```
 
-**Usage Examples:**
-
-```c
-// Common use cases
-Arena scratch = arena_create(ARENA_CAPACITY_64KB);     // Temporary memory
-Arena frame = arena_create(ARENA_CAPACITY_2MB);        // Per-frame data
-Arena level = arena_create(ARENA_CAPACITY_16MB);       // Level data
-Arena persistent = arena_create(ARENA_CAPACITY_256MB); // Long-lived data
-
-// Let arena choose (uses ARENA_CAPACITY_DEFAULT = 4KB)
-Arena default_arena = arena_create(ARENA_CAPACITY_CHOOSE_FOR_ME_PLS);
-```
-
 **Capacity Guidelines:**
 
 | Use Case | Recommended Capacity | Notes |
@@ -1518,99 +1209,6 @@ Arena default_arena = arena_create(ARENA_CAPACITY_CHOOSE_FOR_ME_PLS);
 | Level data | 16MB-64MB | Game levels, scenes |
 | Persistent data | 64MB-256MB | Long-term storage |
 
----
-
-_**Format and Size Macros**_
-
-**Format Specifier**
-```c
-#define ARENA_SIZE_FMT "%llu"
-```
-**Purpose:** Format specifier for printing `arena_size_t` values with `printf()`.
-
-**Size Limits**
-```c
-#define ARENA_U64_MAX  0xffffffffffffffffull  // Maximum 64-bit unsigned
-#define ARENA_U32_MAX  0xffffffffu            // Maximum 32-bit unsigned
-#define ARENA_SIZE_MAX SIZE_MAX               // Maximum size_t value
-#define ARENA_PTR_MAX  MAXINT_PTR             // Maximum uintptr_t value
-```
-
-**Internal Use:** These are used for bounds checking and overflow prevention within the library.
-
----
-
-_**Platform Configuration Macros**_
-
-**Platform Detection**
-```c
-#define _ARENA_PLATFORM_LIBC  0x0  // Standard C library fallback
-#define _ARENA_PLATFORM_WIN32 0x2  // 32-bit Windows
-#define _ARENA_PLATFORM_WIN64 0x4  // 64-bit Windows
-#define _ARENA_PLATFORM_UNIX  0x8  // Unix/Linux systems
-```
-
-**Automatic Platform Detection:** The library automatically detects the platform:
-```c
-// Detection logic (in arena.h)
-#ifndef ARENA_PLATFORM
-    #if defined(_WIN32)
-        #define ARENA_PLATFORM _ARENA_PLATFORM_WIN32
-    #elif defined(_WIN64)
-        #define ARENA_PLATFORM _ARENA_PLATFORM_WIN64
-    #elif defined(__unix__) || defined(__linux__)
-        #define ARENA_PLATFORM _ARENA_PLATFORM_UNIX
-    #else
-        #define ARENA_PLATFORM _ARENA_PLATFORM_LIBC
-    #endif
-#endif
-```
-
-**Manual Platform Override:** 
-
-You can define the platform manually:
-```c
-#define ARENA_PLATFORM _ARENA_PLATFORM_UNIX  // Force Unix platform
-#define ARENA_IMPLEMENTATION
-#include "arena.h"
-```
-
-**Compiler-Specific Macros**
-```c
-#ifdef __GNUC__
-    #define _ARENA_FORCE_INLINE static inline __attribute__((always_inline))
-    #define _ARENA_PREFETCH(addr) __builtin_prefetch((addr))
-#else
-    #define _ARENA_FORCE_INLINE static inline
-    #define _ARENA_PREFETCH(...)
-#endif
-```
-
-**Purpose:**
-- `_ARENA_FORCE_INLINE`: Forces function inlining for performance
-- `_ARENA_PREFETCH`: CPU cache prefetch hint (GCC/Clang only)
-
----
-
-**_Allocation Type Macros_**
-
-**Memory Allocation Types**
-```c
-#define ARENA_ALLOC_TYPE_SMALL 0x0  // Heap allocation (malloc/free)
-#define ARENA_ALLOC_TYPE_BIG   0x1  // Page allocation (mmap/VirtualAlloc)
-```
-
-**Determination:** Based on `ARENA_PAGE_ALIGN_THRESHOLD`:
-```c
-#define ARENA_PAGE_ALIGN_THRESHOLD 0x2000  // 8KB threshold
-```
-- Allocations ≤ 8KB: `ARENA_ALLOC_TYPE_SMALL` (uses `malloc()`)
-- Allocations > 8KB: `ARENA_ALLOC_TYPE_BIG` (uses platform-specific page allocation)
-
-**Platform-Specific Allocation:**
-- Windows: `VirtualAlloc()` / `VirtualFree()`
-- Unix: `mmap()` / `munmap()`
-- Fallback: `malloc()` / `free()`
 
 ---
 
@@ -1631,59 +1229,6 @@ _**Page Size Constants**_
 - Unix: `sysconf(_SC_PAGESIZE)`
 - Fallback: `ARENA_PAGE_DEFAULT_SIZE` (4KB)
 
----
-
-_**Memory Poisoning Constants**_
-
-**Debug Memory Patterns**
-```c
-#define _ARENA_POISON_ALLOC 0xCD  // Clean memory pattern
-#define _ARENA_POISON_RESET 0xDD  // Dead/freed memory pattern
-```
-
-**Purpose:** Memory poisoning helps detect use-after-free and uninitialized memory errors.
-
-**Patterns:**
-- `0xCD` ("Clean Memory"): Used when memory is allocated
-- `0xDD` ("Dead Memory"): Used when memory is freed/reset
-
-**Usage with `arena_restore()`:**
-```c
-ArenaMark mark = arena_mark(&arena);
-// ... allocations
-arena_restore(&arena, mark, true);  // true = poison freed memory with 0xDD
-```
-
-**Visualizing Poisoned Memory:**
-```c
-// After arena_restore(..., true):
-// Memory layout:
-// [0xDD][0xDD][0xDD][0xDD]...  // Freed memory is filled with 0xDD
-// ^ If you read this memory, you'll see 0xDD pattern
-```
-
----
-
-_**Optimization Macros**_
-
-**Branchless Min/Max**
-```c
-#ifndef ARENA_NOMINAX
-    #define ARENA_MAX(a, b) ((a) - (((a) - (b)) & (((a) - (b)) >> 31)))
-    #define ARENA_MIN(a, b) ((b) + (((a) - (b)) & (((a) - (b)) >> 31)))
-#endif
-```
-
-**Purpose:** Branchless implementations of min/max for 32-bit integers.
-
-**Performance:** Avoids branch prediction penalties.
-
-**Disabling:** Define `ARENA_NOMINAX` to use your own min/max implementations:
-```c
-#define ARENA_NOMINAX
-#include "arena.h"
-// Your own min/max macros will be used instead
-```
 
 ---
 
@@ -1756,149 +1301,6 @@ _**Implementation Control Macros**_
 #define ARENA_IMPLEMENTATION
 #include "arena.h"
 ```
-
----
-
-_**Empty Arena Constant**_
-
-**Initialization Constant**
-```c
-#define ARENA_EMPTY ((Arena){0})
-```
-
-**Purpose:** Represents an empty/uninitialized arena.
-
-**Usage:**
-```c
-// Function returning arena might return ARENA_EMPTY on failure
-Arena create_or_fail(void) {
-    if (error) return ARENA_EMPTY;
-    return arena_create(ARENA_CAPACITY_1MB);
-}
-
-// Check for empty arena
-Arena arena = create_or_fail();
-if (arena.reserved == 0) {  // Check if ARENA_EMPTY
-    // Handle failure
-}
-```
-
----
-
-_**Helper Allocation Macros**_
-
-**Type-Safe Allocation Macros**
-```c
-#define arena_alloc_struct(pArena, type) \
-    ((type*)arena_alloc_raw((pArena), sizeof(type), alignof(type)))
-
-#define arena_alloc_array(pArena, size, type) \
-    ((size) == 0 ? NULL : (type*)arena_alloc_raw((pArena), sizeof(type)*(size), alignof(type)))
-
-#define arena_alloc_struct_zero(pArena, type) \
-    ((type*)arena_alloc_zero((pArena), sizeof(type), alignof(type)))
-
-#define arena_alloc_array_zero(pArena, size, type) \
-    ((size) == 0 ? NULL : (type*)arena_alloc_zero((pArena), sizeof(type)*(size), alignof(type)))
-```
-
-**Usage Examples:**
-```c
-typedef struct {
-    int x, y;
-    float health;
-} Entity;
-
-// Single struct allocation
-Entity *player = arena_alloc_struct(&arena, Entity);
-
-// Array allocation
-Entity *enemies = arena_alloc_array(&arena, 100, Entity);
-
-// Zero-initialized struct
-Entity *boss = arena_alloc_struct_zero(&arena, Entity);
-
-// Zero-initialized array
-float *zeros = arena_alloc_array_zero(&arena, 1000, float);
-
-// Safe zero-size array (returns NULL)
-int *empty = arena_alloc_array(&arena, 0, int);  // empty == NULL
-```
-
-**Benefits:**
-- Type-safe: No need for casts
-- Correct alignment: Uses `alignof(type)`
-- Zero-size safety: Returns `NULL` for zero-sized arrays
-- Clear intent: Self-documenting code
-
----
-
-_**Internal Utility Macros**_
-
-**Power of Two Detection**
-```c
-#define _ARENA_HAS_ZERO_BYTE(v) \
-    (((v) - 0x0101010101010101ull) & ~(v) & 0x8080808080808080ull)
-```
-
-**Purpose:** Fast zero-byte detection in 64-bit words for `arena_strlen_fast()`.
-
-**How it works:** Detects if any byte in a 64-bit word is zero without branching.
-
-**Empty Initializer**
-```c
-#define ARENA_EMPTY ((Arena){0})
-```
-
-**Usage:** Represents a failed/empty arena initialization.
-
----
-
-_**Platform-Specific Header Control (Windows)**_
-
-**Windows Header Minimization**
-```c
-#if (ARENA_PLATFORM == _ARENA_PLATFORM_WIN32) || \
-    (ARENA_PLATFORM == _ARENA_PLATFORM_WIN64)
-    #define WIN32_LEAN_AND_MEAN
-    #define NOGDI
-    #define NOMINMAX
-    #define NOUSER
-    #define NOSERVICE
-    #define NOMCX
-    #define NOSOUND
-    #define NOCOMM
-    #define NORPC
-    #include <windows.h>
-#endif
-```
-
-**Purpose:** Minimizes Windows header bloat by excluding unnecessary APIs.
-
-**Effect:** Reduces compilation time and binary size on Windows.
-
----
-
-_**Complete Configuration Example**_
-
-```c
-// arena_config.h - Custom arena configuration
-#define ARENA_LOGGING           // Enable debug logging
-#define ARENA_USE_STD_STRING    // Use standard string functions
-// #define ARENA_NOMINAX        // Uncomment to use custom min/max
-
-// Force platform (optional)
-// #define ARENA_PLATFORM _ARENA_PLATFORM_UNIX
-
-// In one .c file:
-#define ARENA_IMPLEMENTATION
-#include "arena_config.h"  // Your config first
-#include "arena.h"         // Then arena.h
-
-// In other files:
-#include "arena.h"         // Just declarations
-```
-
 ---
 
 _**Macro Reference Table**_
@@ -1934,27 +1336,4 @@ _**Macro Reference Table**_
 | `arena_alloc_array` | Type-safe array allocation | Macro |
 | `arena_alloc_*_zero` | Zero-initialized allocations | Macro |
 | `ARENA_EMPTY` | Empty arena constant | `((Arena){0})` |
-
----
-
-_**Memory Layout Visualization**_
-
-```c
-// Using constants to understand memory layout
-#define CHUNK_HEADER_SIZE sizeof(ArenaChunk)  // Typically 24 bytes
-
-// When you request ARENA_CAPACITY_4KB:
-// Actual allocation = CHUNK_HEADER_SIZE + 4096 bytes
-// User gets 4096 bytes, library uses 24 bytes for metadata
-
-// Page-aligned allocation threshold:
-// Request > ARENA_PAGE_ALIGN_THRESHOLD (8192 bytes)
-// → Uses platform page allocation (mmap/VirtualAlloc)
-// Request ≤ ARENA_PAGE_ALIGN_THRESHOLD
-// → Uses heap allocation (malloc)
-```
-
-
-# Usage examples for each function
-
 
