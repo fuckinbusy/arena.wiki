@@ -17,15 +17,15 @@ Flags: -O2
 # Benchmark Results
 
 **1 Million allocations**
-<img width="1000" height="800" alt="allocations" src="https://github.com/user-attachments/assets/c7c84e30-eacf-4935-88db-8e491b57a13f" />
+<img width="600" height="400" alt="allocations" src="https://github.com/user-attachments/assets/c7c84e30-eacf-4935-88db-8e491b57a13f" />
 
 ---
 
 **Parsing heavy JSON file (10K iterations)**
-<img width="1000" height="800" alt="parsing" src="https://github.com/user-attachments/assets/6a6ea9c0-cb2c-404a-8187-0c81ae9679d5" />
+<img width="600" height="400" alt="parsing" src="https://github.com/user-attachments/assets/6a6ea9c0-cb2c-404a-8187-0c81ae9679d5" />
 
 ---
 
 **Rendering pixels on a screen (106666 pixels per frame)**
-<img width="1000" height="750" alt="rendering" src="https://github.com/user-attachments/assets/3d353f58-e84e-4fe1-9021-35353c7600a1" />
+<img width="600" height="300" alt="rendering" src="https://github.com/user-attachments/assets/3d353f58-e84e-4fe1-9021-35353c7600a1" />
 

@@ -119,45 +119,22 @@ _**Core Components**_
 1. Arena Structure
 ```C
 typedef struct Arena {
-    uint8_t* base;           // Start of memory block
-    size_t offset;           // Current position
-    size_t capacity;         // Total size
-    size_t max_capacity;     // Growth limit
+    ArenaChunk *head_chunk;
+    ArenaChunk *last_chunk;
+    arena_size_t reserved;
     // ... configuration
 } Arena;
 ```
 2. Allocation Strategies
-* Fixed Size - No growth (embedded systems)
-* Linear Growth - Add fixed amount when full
-* Exponential Growth - Double when full
-* Page-Based - Grow by system pages
+* Fixed Size - No growth (best for embedded systems)
+* Realloc - exponential growing via reallocation.
+* Chunky - growing singly linked list of chunks.
 
 3. Alignment Support
 * Automatic alignment
 * SIMD alignment (SSE, AVX, AVX512)
 * Cache-line alignment
 * Custom alignment
-
-# Key features
-
-_**PERFORMANCE**_
-
-* O(1) bump-pointer allocation - 70-100x faster than malloc
-* Zero per-allocation overhead - No metadata bloat
-* Contiguous memory layout - Eliminates fragmentation, improves cache locality
-* Bulk deallocation - Free everything with one arena_reset() call
-
-_**GROWTH STRATEGIES**_
-* Fixed - No growth (embedded systems)
-* Linear - Add fixed amount when full
-* Exponential - Double size when full (minimizes reallocations)
-* Page-based - Grow by system page size
-
-_**MEMORY ALIGNMENT**_
-* Automatic alignment - Guarantees proper alignment
-* SIMD support - SSE (16B), AVX (32B), AVX512 (512B)
-* Cache-line alignment - 64-byte boundaries
-* Custom alignment - Any power-of-two
 
 _**TYPE-SAFE MACROS**_
 ```C
@@ -166,36 +143,6 @@ arena_alloc_array(arena, count, Type)  // Array allocation
 arena_alloc_struct_zero(arena, Type)   // Zero-initialized
 arena_alloc_array_zero(arena, count, Type)
 ```
-_**DEBUG & SAFETY**_
-* Memory poisoning - Detect use-after-free bugs
-* Error reporting - Clear error codes (OOM, invalid alignment)
-* Debug tracking - Monitor allocations, alignment waste
-* Bounds checking - Safe memory operations within arena
-
-_**OPTIMIZATION**_
-* Platform-specific allocation - VirtualAlloc (Windows), mmap (Unix), malloc (fallback)
-* Custom fast memcpy/memset - Optimized implementations
-* String utilities - arena_strdup(), arena_strlen_fast()
-* SIMD prefetch hints - CPU pipeline optimization
-
-_**SINGLE-HEADER LIBRARY**_
-* No dependencies - Just arena.h
-* C99 compatible - Works with any compiler
-* Drop-in ready - Easy integration
-* Cross-platform - Windows, Linux, macOS, embedded
-
-_**CONFIGURATION**_
-* Capacity constants - 512B to 8GB predefined sizes
-* Growth control - Max capacity, growth factor
-* Feature flags - Debug mode, zero-fill, alignment enforcement
-* Memory source - Can use pre-allocated buffers
-
-_**USE CASE OPTIMIZED**_
-* Game development - Frame-based memory, entity systems
-* Parsers/Compilers - AST allocation, temporary memory
-* Network servers - Per-connection memory pools
-* Real-time systems - Predictable allocation timing
-
 _**FEATURE SUMMARY**_
 
 | Feature     | Benefit |
@@ -203,7 +150,7 @@ _**FEATURE SUMMARY**_
 | Fast Allocation   | O(1), just increment pointer     |
 | No Fragmentation  | Contiguous memory blocks         |
 | Bulk Free         | One call frees everything        |
-| Smart Growth      | 4 strategies for different needs |
+| Smart Growth      | 3 strategies for different needs |
 | Perfect Alignment | SIMD and cache optimized         |
 | Type Safety       | Macros prevent errors            |
 | Debug Support     | Memory poisoning, tracking       |
@@ -232,7 +179,11 @@ int main() {
     Arena a = arena_create(1024);
     printf("Arena ready at %p!\n", a.base);
     return 0;
-}' > test.c && gcc test.c -o test && ./test
+} 
+```
+
+```bash
+$ test.c && gcc test.c -o test && ./test
 ```
 
 # _**License & Credits**_
